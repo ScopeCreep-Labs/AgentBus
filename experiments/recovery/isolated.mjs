@@ -495,7 +495,8 @@ try {
   outcome = 'failed'
   code = 1
   log('failed', { stage, type: err.name, code: err.code, sqlite: err.errcode,
-    reason: err instanceof TrialError ? err.message : undefined })
+    reason: err instanceof TrialError || /^Missing (expected request body|keyed reply) at index \d+$/.test(err.message)
+      ? err.message : undefined })
   if (live) await Promise.allSettled(peers.map(p => p.report()))
 } finally {
   await Promise.allSettled(peers.map(async p => {

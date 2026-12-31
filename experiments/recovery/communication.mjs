@@ -81,6 +81,24 @@ async function duplicateAck(fixture, id) {
   } finally { await client.close() }
 }
 
+// Retain comparisons only, including when a sender changed the planned nonce.
+export function compareMessages(rows, nonces) {
+  return rows.filter(m => m.kind === 'request').map(req => {
+    const nonceIndex = nonces.indexOf(req.body)
+    const replies = rows.filter(r => r.kind === 'info' && r.sender === req.recipient && r.recipient === req.sender)
+    const expected = `received ${req.body}`
+    const echo = replies.find(r => r.body === expected)
+    const keyed = replies.find(r => r.retry_key === req.id)
+    const normalize = text => text.trim().replace(/\s+/g, ' ').toLowerCase()
+    return {
+      nonceIndex, requestKey: nonceIndex >= 0 && req.retry_key === `leg:${nonceIndex}`,
+      echo: !!echo, keyed: !!keyed, exact: !!echo && echo === keyed, replyAt: (echo ?? keyed)?.created_at,
+      normalizedEcho: !!keyed && normalize(keyed.body) === normalize(expected),
+      containsBody: !!keyed && keyed.body.includes(req.body)
+    }
+  })
+}
+
 export async function communication({ trial, scenario, db, fixture, nova, atlas, barrier, log }) {
   const duplex = scenario === 'duplex'
   const silent = scenario === 'silent'
@@ -167,7 +185,9 @@ export async function communication({ trial, scenario, db, fixture, nova, atlas,
       assert.ok(batches().every(row => row.state === 'complete' && Boolean(row.replayed) === burst))
       for (const [i, nonce] of nonces.entries()) {
         const req = requests().find(r => r.body === nonce)
+        assert.ok(req, `Missing expected request body at index ${i}`)
         const reply = mail().find(m => m.retry_key === req.id)
+        assert.ok(reply, `Missing keyed reply at index ${i}`)
         assert.equal(req.recipient, duplex && i === 1 ? 'Atlas' : 'Nova')
         assert.equal(req.retry_key, `leg:${i}`)
         assert.ok(req.read_at && req.acknowledged_at && reply.kind === 'info' && reply.recipient === req.sender &&
@@ -187,13 +207,7 @@ export async function communication({ trial, scenario, db, fixture, nova, atlas,
   } finally {
     barrier?.release()
     const rows = mail()
-    const matches = requests().map(req => {
-      const replies = rows.filter(r => r.kind === 'info' && r.sender === req.recipient && r.recipient === req.sender)
-      const echo = replies.find(r => r.body === `received ${req.body}`)
-      const keyed = replies.find(r => r.retry_key === req.id)
-      return { nonceIndex: nonces.indexOf(req.body), requestKey: req.retry_key === `leg:${nonces.indexOf(req.body)}`,
-        echo: !!echo, keyed: !!keyed, exact: !!echo && echo === keyed, replyAt: (echo ?? keyed)?.created_at }
-    })
+    const matches = compareMessages(rows, nonces)
     log('matrix evidence', { batches: batches(), matches, mail: rows.map(({ id, body, retry_key, ...r }) => r) })
   }
 }

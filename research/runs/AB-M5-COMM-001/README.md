@@ -34,6 +34,8 @@ The 14 complete snapshots show 19 acknowledged requests and 19 informational res
 
 ## Reproduction and accounting
 
+After checkpointing, the controller gained explicit missing-request and missing-reply errors plus two diagnostic flags: whether the keyed reply contains the original body verbatim and whether case and whitespace normalization makes it match. Exact scoring remains unchanged. These flags are unavailable retrospectively. Run `node --test experiments/recovery/communication.test.mjs` for synthetic examples.
+
 Run `node research/runs/AB-M5-COMM-001/verify.mjs` from the root. The verifier checks the recorded observations and totals. It cannot reconstruct discarded message bodies or independently re-score early exact comparisons. For authorized new trials follow [REP-001](../AB-M5-REP-001/README.md) with fresh IDs and lowercase case names in table order. Use the [prompts and barrier](../../../experiments/recovery/communication.mjs), [launcher](../../../experiments/recovery/isolated.mjs) and [proxy](../../../experiments/recovery/live-link.mjs) at tag `research/AB-M5-COMM-001`. Launcher from 028: `69d9e2a9388a91b3cdfa3569270658b527783eaed0c45039e006791a19858b2f`. Same host, versions and settings as REP-002. The human view opened before both participants. No observer plugin. The operator authorized continuation; the controller initiated both directions sequentially and made the diagnostic changes above.
 
 |Scope|Input|Output|Reasoning|Cache reads|
