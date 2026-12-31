@@ -1,5 +1,9 @@
 # Research journal: OpenCode event activation
 
+## AB-M5-COMM-002 · 2026-12-31 UTC · explicit message instructions
+
+[Nine trials and trace verifier](../research/runs/AB-M5-COMM-002/README.md). Literal JSON sender inputs and a receiver example yielded 18 exact replies and ACKs. Eight trials passed. ISO-042 admitted two batches because the first opened between commits and completed between ACKs. The extra wake caused no duplicate send. A simulated-clock test reproduced the split and compared ACK order. No production changes.
+
 ## AB-M5-COMM-001 · 2026-12-31 UTC · independent communication
 
 [Three rounds and all 15 traces](../research/runs/AB-M5-COMM-001/README.md). SILENT and BUSY passed all rounds. IDLE and DUPLEX passed once each; BURST twice. Four payload failures and one interrupted attempt prevent acceptance. Separate outbound nonce, echoed text and reply-key comparisons from wake and ACK counts. No production changes.

@@ -76,6 +76,36 @@ test('fixed batches drain oldest first; overlap, lost ACK, cooldown and exhausti
   assert.equal(f.status().grant, null)
 })
 
+test('ISO-042: a replayed single-item batch can finish between ACKs from one inbox read', t => {
+  for (const firstAckEarly of [true, false]) {
+    const f = fixture()
+    t.after(() => f.store.close())
+    const grant = f.enable()
+    const mail = f.store.mailbox(f.b)
+    const first = f.send()
+    f.tick(1)
+    const batch = mail.check(grant, 'lost', true, grant)
+    f.tick(2)
+    const second = f.send()
+    f.tick(2)
+    const third = f.send()
+    f.tick(5241)
+    assert.equal(mail.check(grant, 'restored', true, grant).events[0].eventId, batch.cursor)
+    assert.equal(mail.list('inbox', {}).messages.length, 3)
+    f.tick(7000)
+    mail.ack(firstAckEarly ? first : third)
+    const next = mail.check(grant, 'restored', false, batch.cursor)
+    assert.equal(next.events.length, Number(firstAckEarly))
+    assert.deepEqual(f.status().batches.map(r => r.message_id), firstAckEarly ? [second, third] : [first])
+    mail.ack(second)
+    mail.ack(firstAckEarly ? third : first)
+    f.tick(5000)
+    assert.equal(mail.check(grant, 'restored', false, next.cursor).events.length, 0)
+    assert.equal(f.status().pending, 0)
+    assert.equal(f.status().grant?.remaining, firstAckEarly ? 0 : 1)
+  }
+})
+
 test('stalled work needs explicit requeue; later arrivals progress and replay is bounded', t => {
   const f = fixture()
   t.after(() => f.store.close())
