@@ -1,5 +1,9 @@
 # Research journal: OpenCode event activation
 
+## AB-M5-REP-002 · 2026-12-31 UTC · recovery repetitions and suppression
+
+[Seven attempts, traces and verifier](../research/runs/AB-M5-REP-002/README.md). Both server restart repetitions and both supervised receiver restart repetitions passed. A paused project, invalid supervisor checkpoint and committed reply before receiver death each suppressed recovery through 95 seconds. All three controls preserved unresolved receipts. The invalid checkpoint control tested rejection on the supervisor connection, leaving OpenCode's own valid cursor intact. No production changes.
+
 ## AB-M5-ISO-010 and 011 · 2026-12-31 UTC · startup reconciliation
 
 [010](../research/runs/AB-M5-ISO-010/README.md) reproduced the missed ACK. OpenCode's prior scheduler lease survived the receiver crash beyond the 30 s batch deadline. The watch binding changed by 61 s, but the request remained unread through 95 s. The first MCP regression failed on the missing `attention_recover` tool. [011](../research/runs/AB-M5-ISO-011/README.md) used an opt-in supervisor to request the single replay over MCP and queue an automated recovery prompt. Exact reply 7.366 s and ACK 8.130 s from relaunch readiness, before native watch rebinding. One trial per condition. The unusually large 011 coordinator counter delta is preserved separately; full attribution is unknown.

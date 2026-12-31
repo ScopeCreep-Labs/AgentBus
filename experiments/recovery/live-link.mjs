@@ -191,6 +191,12 @@ try {
     await close(0)
   }
   process.on('SIGUSR2', () => {
+    if (process.argv[3] === 'paused-crash') {
+      store.mailbox(viewer.token).pause(true, 0, 'Authorized restart control')
+      log('project paused')
+      writeFileSync(`${root}/paused`, 'paused')
+      return
+    }
     if (restart) {
       if (offline && existsSync(`${root}/crashed`)) void replace().catch(() => close(1))
       return

@@ -9,13 +9,16 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { DatabaseSync } from 'node:sqlite'
 import { counters, delta, summarize } from './usage.mjs'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
+import { EventsClientExtension } from '@modelcontextprotocol/client/ext/events'
+import assert from 'node:assert/strict'
 import { reconcileStartup } from '../../reconcile.ts'
 
 const trial = process.argv[2] ?? 'preflight'
 const live = /^AB-M5-ISO-\d{3}$/.test(trial)
 const scenario = process.argv[3] ?? 'link'
-if (!['link', 'offline', 'restart', 'client', 'recover'].includes(scenario)) throw Error('Unknown scenario')
-const reconcile = scenario === 'recover'
+const control = ['paused-crash', 'answered-crash', 'invalid-crash'].includes(scenario)
+if (!control && !['link', 'offline', 'restart', 'client', 'recover'].includes(scenario)) throw Error('Unknown scenario')
+const reconcile = scenario === 'recover' || control
 const clientCrash = scenario === 'client' || reconcile
 const restart = scenario === 'restart'
 const deliberate = scenario === 'offline'
@@ -156,7 +159,7 @@ async function prepare(name, providerID, id) {
       await proc.finished
       check(proc.signalCode === 'SIGKILL', 'client crash unconfirmed')
       log('client killed', { old })
-      afterKill?.()
+      await afterKill?.()
       proc = launch()
       url = await address(proc)
       log('client listening', { pid: proc.pid })
@@ -206,14 +209,32 @@ async function startup(nova, enrolled) {
     batch = profile.prepare(`SELECT json_extract(event_position,'$.cursor') AS cursor
       FROM automation WHERE session_id=? AND id=? AND status='active'`).get(nova.sid, enrolled.id)?.cursor
   } finally { profile.close() }
-  if (!batch) return log('startup result', { status: 'skip' })
+  check(batch, 'missing local checkpoint')
   const server = JSON.parse(readFileSync(`${fixture.root}/Nova/opencode.json`, 'utf8')).mcp.servers.agentbus
-  const client = new Client({ name: 'startup', version: '1' })
+  const events = new EventsClientExtension()
+  const client = new Client({ name: 'startup', version: '1' }, scenario === 'invalid-crash'
+    ? { versionNegotiation: { mode: 'auto' }, extensions: [events] } : {})
   try {
     await client.connect(new StreamableHTTPClientTransport(new URL(server.url), {
       requestInit: { headers: server.headers }
     }))
     const grant = enrolled.trigger.args.grant
+    if (scenario === 'invalid-crash') {
+      // Substitute an unknown but syntactically valid checkpoint on the
+      // supervisor connection. Never edit the client's saved position.
+      const cursor = randomUUID()
+      await assert.rejects(events.subscribe({
+        name: 'attention.ready', arguments: { grant }, delivery: 'push', cursor
+      }), /Reconcile/)
+      const result = await client.callTool({ name: 'attention_recover', arguments: { grant, batch: cursor } })
+      check(result.isError === true, 'accepted invalid recovery cursor')
+      log('checkpoint rejected', { stream: true, recovery: true })
+      return
+    }
+    if (scenario === 'paused-crash') {
+      const result = await client.callTool({ name: 'attention', arguments: {} })
+      check(!result.isError && JSON.parse(result.content[0].text).paused === true, 'pause absent')
+    }
     const status = await reconcileStartup(client, {
       unexpectedExit: true, grant, batch,
       async authorized() {
@@ -225,6 +246,7 @@ async function startup(nova, enrolled) {
           position(nova.sid, w.id, batch)?.matched === 1
       },
       async dispatch(requests) {
+        check(!control, 'unexpected control dispatch')
         check(requests.length === 1, 'unexpected recovery scope')
         log('startup dispatch', { count: requests.length })
         await nova.api(`session/${nova.sid}/prompt`, {
@@ -233,6 +255,7 @@ async function startup(nova, enrolled) {
       }
     })
     log('startup result', { status })
+    check(status === (control ? 'skip' : 'dispatched'), 'unexpected startup result')
   } finally { await client.close() }
 }
 
@@ -243,16 +266,32 @@ async function crashAtCheckpoint(nova, enrolled) {
     const batch = db.prepare('SELECT id FROM batches').get()
     if (batch) {
       const saved = position(nova.sid, watchID, batch.id)
-      if (saved?.matched && saved.runs === 1) {
+      const ready = scenario !== 'answered-crash' ||
+        db.prepare("SELECT 1 FROM messages WHERE kind='info'").get()
+      if (ready && saved?.matched && saved.runs === 1) {
         const history = await nova.api(`session/${nova.sid}/message?type=synthetic`)
         if (history.some(row => row.type === 'synthetic')) {
           log('checkpoint', saved)
           const stream = db.prepare('SELECT stream FROM grants').get().stream
-          const start = await nova.relaunch(() => {
-            const receipt = db.prepare('SELECT read_at,acknowledged_at FROM receipts').get()
+          const start = await nova.relaunch(async () => {
+            const receipt = db.prepare(`SELECT read_at,acknowledged_at FROM receipts r
+              JOIN messages m ON m.id=r.message_id WHERE m.kind='request'`).get()
             const durable = position(nova.sid, watchID, batch.id)
             log('post-crash receipt', { ...receipt, durable })
             check(durable?.matched && durable.runs === 1 && receipt.acknowledged_at === null, 'missed crash boundary')
+            if (scenario === 'answered-crash') {
+              const reply = db.prepare(`SELECT r.created_at FROM messages r JOIN messages q ON q.id=r.retry_key
+                WHERE q.kind='request' AND r.kind='info' AND r.sender=q.recipient AND r.recipient=q.sender
+                AND r.body='received '||q.body`).get()
+              check(receipt.read_at && reply, 'missing reply before crash')
+              log('reply before crash', { committed: reply.created_at })
+            } else check(receipt.read_at === null, 'request read before crash')
+            if (scenario === 'paused-crash') {
+              process.kill(fixture.pid, 'SIGUSR2')
+              const until = performance.now() + 3000
+              while (!existsSync(`${fixture.root}/paused`) && performance.now() < until) await delay(20)
+              check(existsSync(`${fixture.root}/paused`), 'pause not confirmed')
+            }
           })
           if (reconcile) await startup(nova, enrolled)
           return { start, stream }
@@ -343,6 +382,20 @@ async function main() {
       opened: batch.opened, deadline: batch.deadline,
       state: batch.state, replayed: batch.replayed, read: original.read_at, ack: original.acknowledged_at,
       messages: mail().length, remaining: db.prepare('SELECT remaining FROM grants').get().remaining })
+    if (control) {
+      const answered = scenario === 'answered-crash'
+      const [a, b, final] = await Promise.all([atlas.report(), nova.report(), nova.watches()])
+      check(!a.synthetic.length && b.synthetic.length === 1 && final.length === 1 &&
+        final[0].id === watchID && final[0].runCount === 1 && saved?.matched &&
+        !original.acknowledged_at && Boolean(original.read_at) === answered &&
+        mail().length === (answered ? 2 : 1) && (!answered || reply.created_at < start) &&
+        !batch.replayed && db.prepare('SELECT remaining FROM grants').get().remaining === 2,
+      'unexpected control activity')
+      if (scenario === 'paused-crash') {
+        check(db.prepare("SELECT action FROM interventions WHERE action IN ('pause','resume') ORDER BY seq DESC LIMIT 1").get()?.action === 'pause', 'pause lost')
+      }
+      return log('pass', { scenario, suppressed: true })
+    }
     check(original.acknowledged_at && original.acknowledged_at <= start + 60000, 'no automatic ACK')
     check(mail().length === 2 && reply.kind === 'info' && reply.sender === sent.recipient &&
       reply.recipient === sent.sender && reply.retry_key === sent.id && reply.body === `received ${sent.body}`, 'reply mismatch')

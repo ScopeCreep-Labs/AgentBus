@@ -179,6 +179,8 @@ An event cursor confirms delivery to the client. The recipient's ACK is separate
 
 Run `node research/runs/AB-M5-ISO-011/verify.mjs` to compare [native startup](research/runs/AB-M5-ISO-010/README.md) with [supervised recovery](research/runs/AB-M5-ISO-011/README.md) without inference.
 
+Run `node research/runs/AB-M5-REP-002/verify.mjs` for the [repeated crash trials and safety controls](research/runs/AB-M5-REP-002/README.md). The additional `paused-crash`, `invalid-crash` and `answered-crash` scenarios check that unsafe recovery stays suppressed. Each leaves the original receipt unresolved for review in the disposable database.
+
 ### Names and runtime attribution
 
 * Names default to the provisioned principal. A participant can call `set_name` with `{"name":"Atlas"}`. `npm run service -- name demo alice Atlas` sets and locks a name as the operator. Display names can overlap. Use the UUID for addressing.
