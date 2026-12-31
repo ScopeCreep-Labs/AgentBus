@@ -149,7 +149,9 @@ For a credential-free readiness check with two private OpenCode processes, run `
 
 Save the isolated launcher's `accounting` line for every attempt. Follow the [usage protocol](research/runs/AB-M5-USAGE-001/README.md) to add coordinator readings. Replay the example with `node experiments/recovery/usage.mjs < research/runs/AB-M5-USAGE-001/accounting.jsonl`. Missing coordinator readings leave combined totals unknown.
 
-Run `node research/runs/AB-M5-REP-001/verify.mjs` to verify the [six independent recovery trials](research/runs/AB-M5-REP-001/README.md) and usage totals locally without inference. The live launcher accepts `link` or `offline` after the approved trial ID. Only `offline` deliberately disconnects the client and explicitly resumes its watch after the pause check.
+Run `node research/runs/AB-M5-REP-001/verify.mjs` to verify the [six independent recovery trials](research/runs/AB-M5-REP-001/README.md) and usage totals locally without inference. The live launcher accepts `link`, `offline` or `restart` after the approved trial ID. Only `offline` deliberately disconnects the client and explicitly resumes its watch after the pause check.
+
+For the [server crash pilot](research/runs/AB-M5-ISO-008/README.md), run `node research/runs/AB-M5-ISO-008/verify.mjs` to check recorded evidence or `timeout 25s node experiments/recovery/live-link.mjs --dry restart` to rehearse lost delivery and replay without inference. The harness kills and relaunches only its own temporary AgentBus server.
 
 `npm test` exercises the [M4 protocol](attention.test.ts) with no provider or plugin. See [results and limitations](research/runs/AB-M4-001/README.md). Keep model-backed watches off until a provider budget and enforcement method are approved. A notification limit cannot enforce a token or spending ceiling.
 

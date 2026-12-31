@@ -1,5 +1,9 @@
 # Research journal: OpenCode event activation
 
+## AB-M5-ISO-008 · 2026-12-31 UTC · live server crash
+
+[Trace, settings and verifier](../research/runs/AB-M5-ISO-008/README.md). Withheld delivery after admission, killed the disposable AgentBus process and explicitly relaunched on the same port and store. The surviving M4 watch received one replay, replied at 6.898 s and acknowledged at 8.228 s from relaunch command. No duplicate activation. One independent-service pilot; no live invalid-cursor claim.
+
 ## AB-M5-REP-001 · 2026-12-31 UTC · independent recovery replication
 
 [Six traces, measurements and verifier](../research/runs/AB-M5-REP-001/README.md). Three LINK trials recovered automatically; three OFFLINE controls stayed paused after reconnect and recovered after explicit resume. No replay or duplicate activation. Median ACK 9.789 s from link release and 4.495 s from explicit resume. Coordinator and participant accounting reconciled across all attempts. Same host and fixed provider direction throughout.

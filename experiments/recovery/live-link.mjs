@@ -1,5 +1,7 @@
 // Controller for one approved trial. No provider credentials or inference here.
 import { createServer, request } from 'node:http'
+import { fork } from 'node:child_process'
+import { setTimeout as delay } from 'node:timers/promises'
 import { once } from 'node:events'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, existsSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
@@ -9,6 +11,7 @@ import { registry } from '../../registry.ts'
 import { serve } from '../../service.ts'
 
 const dry = process.argv[2] === '--dry'
+const restart = process.argv[3] === 'restart'
 if (!dry && process.argv[2] !== '--live') throw Error('Use --dry or --live')
 process.umask(0o077)
 const root = mkdtempSync('/tmp/opencode/live-link-')
@@ -16,6 +19,44 @@ process.env.TMPDIR = root
 process.on('exit', () => rmSync(root, { recursive: true, force: true }))
 let browser, service, store, reader, proxy, closing = false, offline = false, cut = false
 const log = (event, data = {}) => console.log(JSON.stringify({ utc: new Date(), ms: Math.round(performance.now()), event, ...data }))
+async function launch(port = '0') {
+  const child = fork(new URL('restart-peer.mjs', import.meta.url), [], {
+    cwd: root, env: { HOME: root, TMPDIR: root, DATABASE: `${root}/bus.sqlite`, PORT: port, EVENTS: '1' }
+  })
+  const exit = once(child, 'exit')
+  const [{ url }] = await Promise.race([once(child, 'message'), exit.then(() => { throw Error('startup') })])
+  log('service listening', { pid: child.pid, port: new URL(url).port })
+  return { url: new URL(url), async close() {
+    if (child.connected) child.send('stop')
+    await exit
+  }, async crash() {
+    child.kill('SIGKILL')
+    const [, signal] = await exit
+    if (signal !== 'SIGKILL') throw Error('crash failed')
+  } }
+}
+
+let crashing = false
+async function replace() {
+  const prior = service.url
+  service = await launch(prior.port)
+  if (service.url.href !== prior.href) throw Error('address changed')
+  record('restarted')
+  offline = false
+  writeFileSync(`${root}/restarted`, String(Date.now()))
+}
+async function interrupt() {
+  crashing = true
+  offline = true
+  record('delivery withheld')
+  // Allow the independent sender's HTTP response to drain.
+  await delay(250)
+  await service.crash()
+  proxy.closeAllConnections()
+  record('crashed')
+  writeFileSync(`${root}/crashed`, 'SIGKILL')
+  if (dry) await replace()
+}
 function snapshot() {
   return {
     mail: reader.prepare(`SELECT m.seq,s.principal sender,d.principal recipient,m.kind,m.created_at,
@@ -57,7 +98,7 @@ try {
   const add = (name, kind = 'agent') => store.provision(['add', 'live', name, kind])
   const viewer = add('observer', 'human')
   store.administer(['control', 'live', 'observer', 'on'])
-  service = await serve(store, 0, true)
+  service = restart ? await launch() : await serve(store, 0, true)
   browser = await chromium.launch({ headless: dry, executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome' })
   const page = await browser.newPage()
   page.setDefaultTimeout(8000)
@@ -85,7 +126,17 @@ try {
       if (response.headers['content-type']?.includes('text/event-stream')) log('receiver stream response')
       res.writeHead(response.statusCode, response.headers)
       res.flushHeaders()
-      response.on('error', () => res.destroy()).pipe(res)
+      response.on('error', () => res.destroy())
+      if (!restart || crashing) return response.pipe(res)
+      // Gate the first bytes after admission, before any event reaches Nova.
+      response.on('data', chunk => {
+        if (offline) return
+        if (!crashing && snapshot().batches.length) {
+          response.pause()
+          void interrupt().catch(() => close(1))
+        } else res.write(chunk)
+      })
+      response.on('end', () => res.end())
     })
     upstream.on('error', () => res.destroy())
     res.on('close', () => upstream.destroy())
@@ -116,15 +167,34 @@ try {
   }
   if (dry) {
     const { Client, StreamableHTTPClientTransport } = await import('@modelcontextprotocol/client')
-    const client = new Client({ name: 'probe', version: '1' })
+    const { EventsClientExtension } = await import('@modelcontextprotocol/client/ext/events')
+    const events = new EventsClientExtension()
+    const client = new Client({ name: 'probe', version: '1' }, {
+      versionNegotiation: { mode: 'auto' }, extensions: [events]
+    })
     await client.connect(new StreamableHTTPClientTransport(new URL(url), {
       requestInit: { headers: { authorization: `Bearer ${nova.token}` } }
     }))
     if ((await client.callTool({ name: 'register', arguments: {} })).isError) throw Error('probe failed')
+    if (restart) {
+      const { grant } = store.mailbox(nova.token).attention()
+      const stream = await events.subscribe({ name: 'attention.ready', arguments: { grant: grant.id }, delivery: 'push' })
+      const next = stream[Symbol.asyncIterator]().next()
+      store.mailbox(atlas.token).send({ to: nova.id, kind: 'request', key: 'probe', body: 'probe' })
+      const { value } = await next
+      const batch = reader.prepare('SELECT id,replayed FROM batches').get()
+      if (!batch.replayed || batch.id !== value.eventId) throw Error('expected replay')
+      record('probe replay')
+      await stream.cancel()
+    }
     await client.close()
     await close(0)
   }
   process.on('SIGUSR2', () => {
+    if (restart) {
+      if (offline && existsSync(`${root}/crashed`)) void replace().catch(() => close(1))
+      return
+    }
     if (!cut) {
       if (!snapshot().grant.bound || snapshot().mail.length) return record('cut refused')
       offline = cut = true

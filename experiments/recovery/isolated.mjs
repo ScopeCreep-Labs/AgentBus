@@ -12,7 +12,8 @@ import { counters, delta, summarize } from './usage.mjs'
 const trial = process.argv[2] ?? 'preflight'
 const live = /^AB-M5-ISO-\d{3}$/.test(trial)
 const scenario = process.argv[3] ?? 'link'
-if (!['link', 'offline'].includes(scenario)) throw Error('Expected link or offline')
+if (!['link', 'offline', 'restart'].includes(scenario)) throw Error('Expected link, offline or restart')
+const restart = scenario === 'restart'
 const deliberate = scenario === 'offline'
 if (!live && trial !== 'preflight') throw Error('Expected preflight or AB-M5-ISO-NNN')
 if (live && process.env.APPROVED_PLAN_IMPORT !== trial) throw Error('Missing trial-specific authorization')
@@ -170,7 +171,7 @@ async function prepare(name, providerID, id) {
 }
 
 async function main() {
-  const bus = run(process.execPath, ['experiments/recovery/live-link.mjs', '--live'], {})
+  const bus = run(process.execPath, ['experiments/recovery/live-link.mjs', '--live', scenario], {})
   fixture = await ready(bus, line => {
     if (!line.startsWith('{')) return
     const data = JSON.parse(line)
@@ -204,7 +205,7 @@ async function main() {
     await paused('disabled')
     notices = (await nova.report('pause notice')).synthetic.length
     check(notices <= 1, 'unexpected control traffic')
-  } else {
+  } else if (!restart) {
     const lines = once(bus.stdout, 'data')
     bus.kill('SIGUSR2')
     check(String((await lines)[0]).includes('"event":"offline"'), 'cut unconfirmed')
@@ -225,7 +226,22 @@ async function main() {
       remaining === 3 && !batches, 'premature activation')
     log('pending', { committed: sent.created_at, remaining, batches })
   }
-  pending()
+  async function marker(file, timeout) {
+    const path = `${fixture.root}/${file}`
+    const changes = watch(fixture.root, { signal: AbortSignal.timeout(timeout) })
+    try {
+      while (!existsSync(path)) await changes.next()
+    } finally { await changes.return() }
+  }
+  let batchID
+  if (restart) {
+    await marker('crashed', 5000)
+    const [batch] = db.prepare('SELECT id,state,replayed FROM batches').all()
+    check(batch?.state === 'active' && !batch.replayed &&
+      db.prepare('SELECT remaining FROM grants').get().remaining === 2, 'missing first admission')
+    batchID = batch.id
+    check((await nova.report('crashed')).synthetic.length === 0, 'event leaked before restart')
+  } else pending()
   if (deliberate) {
     stage = 'paused control'
     await nova.api('experimental/mcp/agentbus/connect', undefined, 'POST')
@@ -242,11 +258,8 @@ async function main() {
     const resumed = await nova.api(`experimental/automation/${watchID}/resume`, undefined, 'POST')
     check(resumed.status === 'active', 'resume failed')
   } else bus.kill('SIGUSR2')
-  if (!existsSync(`${fixture.root}/ack`)) {
-    for await (const change of watch(fixture.root, { signal: AbortSignal.timeout(60000) })) {
-      if (change.filename === 'ack' || existsSync(`${fixture.root}/ack`)) break
-    }
-  }
+  if (restart) await marker('restarted', 5000)
+  await marker('ack', Math.max(1, 60000 - (Date.now() - start)))
   await nova.wait()
   await nova.report('automatic response')
   const [original, reply] = mail()
@@ -256,11 +269,12 @@ async function main() {
   stage = 'quiet control'
   await delay(60000)
   const [a, b, final] = await Promise.all([atlas.report(), nova.report(), nova.watches()])
-  const batches = db.prepare('SELECT state,replayed FROM batches').all()
-  check(batches.length === 1 && batches[0].state === 'complete' && !batches[0].replayed &&
+  const batches = db.prepare('SELECT id,state,replayed FROM batches').all()
+  check(batches.length === 1 && batches[0].state === 'complete' &&
+    (restart ? batches[0].id === batchID && batches[0].replayed >= start : !batches[0].replayed) &&
     !a.synthetic.length && b.synthetic.length === notices + 1 && final.length === 1 &&
     final[0].id === watchID && final[0].runCount === 1 && b.s.outcome === 'succeeded' &&
-    mail().length === 2 && db.prepare('SELECT remaining FROM grants').get().remaining === 2, 'unexpected activation')
+    mail().length === 2 && db.prepare('SELECT remaining FROM grants').get().remaining === (restart ? 1 : 2), 'unexpected activation')
   log('pass', { replyMs: reply.created_at - start, ackMs: original.acknowledged_at - start })
 }
 let code = 0

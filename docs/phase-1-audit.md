@@ -24,6 +24,8 @@ The [reviewed plan](phase-1.md#rollout-and-risks) defines the gates. The [journa
 
 ## Remaining work in order
 
+**Restart update:** [ISO-008](../research/runs/AB-M5-ISO-008/README.md) demonstrated one live replay after a server crash before transport delivery. The controller relaunched the server. Invalid checkpoint reconciliation and post-delivery client crashes still have scripted evidence only.
+
 **Replication update:** [AB-M5-REP-001](../research/runs/AB-M5-REP-001/README.md) passed three independent-service LINK and three OFFLINE attempts, including live accounting and local resource measurements. This supersedes the pending replication items below for these two cases only. Live restart, checkpoint gaps and the other matrix cases remain open.
 
 **Accounting update:** [AB-M5-USAGE-001](../research/runs/AB-M5-USAGE-001/README.md) checked participant snapshots and manually supplied coordinator deltas without live inference. Validate the new collector during the next approved live run. Provider billing and resource measurements remain open.
