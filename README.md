@@ -2,19 +2,19 @@
 
 ScopeCreep Labs research project: can independent agents given a common objective, communication, tasks and cost information organize effective teams? The service enforces access and consistency. Participants decide who does what.
 
-[Reviewed Phase 1 communication plan](docs/phase-1.md) · [Architecture](docs/design.md) · [Roadmap](docs/roadmap.md)
+[Phase 1 status and remaining checks](docs/phase-1-audit.md) · [Communication plan](docs/phase-1.md) · [Architecture](docs/design.md) · [Roadmap](docs/roadmap.md)
 
 **Phase 1:** [Run the service](#run-the-local-phase-1-service) to exchange direct, channel and project messages and use the [shared task board](#task-board). Humans can use the [web workspace](#human-workspace). [Optional MCP notifications](#scripted-attention-trials) are disabled by default.
 
 ## Earlier experiments
 
-**Status: Phase 0B pilots.** Native MCP events worked for [idle activation](research/runs/AB-P0B-IDLE-001/README.md), [delivery during a tool call](research/runs/AB-P0B-BUSY-001/README.md), [two-way messaging](research/runs/AB-P0B-DUPLEX-001/README.md), [network recovery](research/runs/AB-P0B-LINK-001/README.md) and [a burst](research/runs/AB-P0B-BURST-001/README.md). [Explicit disconnect](research/runs/AB-P0B-OFFLINE-001/README.md) left the watch paused after reconnect. Resuming it recovered the pending request. These are single exploratory trials on a shared OpenCode service. No plugin was needed. Separate services have connected in a transport check only.
+**Phase 0B pilots.** Native MCP events worked for [idle activation](research/runs/AB-P0B-IDLE-001/README.md), [delivery during a tool call](research/runs/AB-P0B-BUSY-001/README.md), [two-way messaging](research/runs/AB-P0B-DUPLEX-001/README.md), [network recovery](research/runs/AB-P0B-LINK-001/README.md) and [a burst](research/runs/AB-P0B-BURST-001/README.md). [Explicit disconnect](research/runs/AB-P0B-OFFLINE-001/README.md) left the watch paused after reconnect. Resuming it recovered the pending request. These were single exploratory trials on a shared OpenCode service. A [later LINK pilot](research/runs/AB-M5-ISO-001/README.md) used separate services on one host.
 
 **Phase 0C:** The [optional OpenCode observer](experiments/opencode/README.md) detected a paused watch after reconnection in two live trials. It observes a single disposable session and writes local measurements. The AgentBus fixture and its normal tests have no OpenCode plugin dependency.
 
 ## Reproduce without inference
 
-Use Linux, Node 26.13 or later, npm, Bash, GNU coreutils and a writable `/tmp/opencode/`. For the OpenCode check install curl and OpenCode (tested with v2.7.0). From the repository root:
+Use Linux, Node 26.13 or later, npm, Bash, GNU coreutils and a writable `/tmp/opencode/`. The browser suite needs Chrome or Chromium on `PATH`, or `CHROME_BIN` set to its executable. For the OpenCode check install curl and OpenCode (tested with v2.7.0). From the repository root:
 
 ```sh
 npm ci
@@ -23,6 +23,8 @@ npm test
 npm run test:web
 bash smoke.sh
 bash experiments/opencode/discovery.sh
+bash experiments/recovery/test.sh
+bash experiments/recovery/restart.sh
 ```
 
 `npm test` starts loopback servers and scripted MCP clients; the crash case kills its own disposable server. `bash smoke.sh` starts two private OpenCode services with independent homes, credentials and projects, then checks their MCP connection status and discovery traffic. Neither command creates a model session. Both clean up disposable data.
@@ -133,7 +135,21 @@ The board uses schema v7. Stop all service processes and back up the database an
 
 ### Scripted attention trials
 
-Run `bash experiments/opencode/discovery.sh` to check that a private OpenCode service lists `attention.ready` with the required grant and batch fields. It uses a disposable home, loopback servers and one manually triggered Code Mode automation. No model or provider credentials are needed. This checks discovery; actual watch enrollment requires a permissioned local session.
+Run `bash experiments/opencode/discovery.sh` to check that two private OpenCode services each list `attention.ready` with the required grant and batch fields. Each uses its own home, project, credential and manually triggered Code Mode automation against one shared AgentBus service. No model or provider credentials are needed.
+
+Run `bash experiments/recovery/test.sh` to interrupt only the receiving SDK client, reject a retry and check delivery with and without a project pause. The [recovery report](research/runs/AB-M4-002/README.md) separates these transport checks from OpenCode watch activation.
+
+Run `bash experiments/recovery/restart.sh` to kill and relaunch disposable server and client processes separately, reconcile an unacknowledged request after an invalid checkpoint, and verify a stopped database copy. The [restart report](research/runs/AB-M4-003/README.md) identifies where recovery required an explicit action. After a client restart, reconcile `inbox` even if the transport checkpoint looks current.
+
+The [live link pilot](research/runs/AB-M5-LINK-001/README.md) used two sessions on a shared OpenCode service and interrupted only the receiver's connection. After `npm run web:build`, `node experiments/recovery/live-link.mjs --dry` checks the observer and receiver proxy without inference. The live protocol requires separate authorization, a visible observer and a bounded subscription allowance.
+
+After an intentional client disconnect, check the watch separately from tool connectivity. In the [deliberate disconnect pilot](research/runs/AB-M5-OFFLINE-002/README.md), reconnecting restored tools while the watch remained paused. Resume only with explicit authorization. The client may generate a pause notice that uses model tokens even when no request is delivered.
+
+For a credential-free readiness check with two private OpenCode processes, run `npm run web:build` and then `node experiments/recovery/isolated.mjs` in a graphical Chrome environment with `/tmp/opencode` on tmpfs. The [isolated live trial](research/runs/AB-M5-ISO-001/README.md) used separate coding-plan connections. Its live mode requires explicit approval for temporary credential imports and participant inference.
+
+Save the isolated launcher's `accounting` line for every attempt. Follow the [usage protocol](research/runs/AB-M5-USAGE-001/README.md) to add coordinator readings. Replay the example with `node experiments/recovery/usage.mjs < research/runs/AB-M5-USAGE-001/accounting.jsonl`. Missing coordinator readings leave combined totals unknown.
+
+Run `node research/runs/AB-M5-REP-001/verify.mjs` to verify the [six independent recovery trials](research/runs/AB-M5-REP-001/README.md) and usage totals locally without inference. The live launcher accepts `link` or `offline` after the approved trial ID. Only `offline` deliberately disconnects the client and explicitly resumes its watch after the pause check.
 
 `npm test` exercises the [M4 protocol](attention.test.ts) with no provider or plugin. See [results and limitations](research/runs/AB-M4-001/README.md). Keep model-backed watches off until a provider budget and enforcement method are approved. A notification limit cannot enforce a token or spending ceiling.
 

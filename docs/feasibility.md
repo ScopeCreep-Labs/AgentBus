@@ -1,6 +1,6 @@
 # Phase 0 · Can one agent wake another?
 
-**Phase 0A transport tests implemented; six shared-service pilots recorded.** See [the journal](evidence.md) for timing and limits. Automatic recovery failed after an explicit disconnect. The independent-service inference matrix remains unrun. Scripted behavior supplies no evidence of emergent cooperation.
+**Historical fixture protocol.** Six shared-service pilots are recorded in [the journal](evidence.md). A transient link loss recovered automatically. Explicit disconnect left the watch paused and required assistance under the original scoring rule. The [current Phase 1 policy](phase-1-audit.md) requires deliberate pauses to survive reconnect. The independent-service inference matrix remains open. The fixture and the shared service use different delivery rules.
 
 ## Implemented fixture
 
