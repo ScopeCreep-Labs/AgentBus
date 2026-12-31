@@ -1,5 +1,9 @@
 # Research journal: OpenCode event activation
 
+## AB-M5-COMM-001 · 2026-12-31 UTC · independent communication
+
+[Three rounds and all 15 traces](../research/runs/AB-M5-COMM-001/README.md). SILENT and BUSY passed all rounds. IDLE and DUPLEX passed once each; BURST twice. Four payload failures and one interrupted attempt prevent acceptance. Separate outbound nonce, echoed text and reply-key comparisons from wake and ACK counts. No production changes.
+
 ## AB-M5-REP-002 · 2026-12-31 UTC · recovery repetitions and suppression
 
 [Seven attempts, traces and verifier](../research/runs/AB-M5-REP-002/README.md). Both server restart repetitions and both supervised receiver restart repetitions passed. A paused project, invalid supervisor checkpoint and committed reply before receiver death each suppressed recovery through 95 seconds. All three controls preserved unresolved receipts. The invalid checkpoint control tested rejection on the supervisor connection, leaving OpenCode's own valid cursor intact. No production changes.

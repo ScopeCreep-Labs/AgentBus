@@ -24,6 +24,8 @@ The [reviewed plan](phase-1.md#rollout-and-risks) defines the gates. The [journa
 
 ## Remaining work in order
 
+**Current decision:** [COMM-001](../research/runs/AB-M5-COMM-001/README.md) passed 10/15. Keep M4–M5 open. Diagnose payload mismatches and incomplete DUPLEX evidence, improve failure reporting, then repeat under separately identified conditions before release. Earlier updates below are chronological evidence in reverse order.
+
 **Recovery replication update:** [REP-002](../research/runs/AB-M5-REP-002/README.md) adds two successes each for server restart and supervised receiver restart, plus three live suppression controls. Counting pilots, both positive scenarios have three successes. Unknown supervisor cursors were rejected. Corruption of the native watch store and automatic recovery after arbitrary side effects remain unproven. Plain receiver restart still requires explicit reconciliation. Next: independent IDLE, SILENT, BUSY, DUPLEX and BURST trials, then consolidated acceptance and release reporting.
 
 **Startup reconciliation:** [010](../research/runs/AB-M5-ISO-010/README.md) confirmed delayed rebinding and stalled work. [011](../research/runs/AB-M5-ISO-011/README.md) recovered an unread checkpointed request once using the opt-in MCP supervisor. Native startup alone still failed. Keep already-read or ambiguous work under operator review. Replication and live invalid-checkpoint evidence remain open.

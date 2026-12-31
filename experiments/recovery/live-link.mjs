@@ -12,6 +12,8 @@ import { serve } from '../../service.ts'
 
 const dry = process.argv[2] === '--dry'
 const restart = process.argv[3] === 'restart'
+const burst = process.argv[3] === 'burst'
+const duplex = process.argv[3] === 'duplex'
 if (!dry && process.argv[2] !== '--live') throw Error('Use --dry or --live')
 process.umask(0o077)
 const root = mkdtempSync('/tmp/opencode/live-link-')
@@ -112,6 +114,7 @@ try {
   log('observer ready')
   const atlas = add('Atlas'), nova = add('Nova')
   store.administer(['attention', 'live', 'Nova', 'enable'])
+  if (duplex) store.administer(['attention', 'live', 'Atlas', 'enable'])
   proxy = createServer((req, res) => {
     if (req.url !== '/mcp' || req.headers.authorization !== `Bearer ${nova.token}`) {
       res.writeHead(403).end()
@@ -127,11 +130,17 @@ try {
       res.writeHead(response.statusCode, response.headers)
       res.flushHeaders()
       response.on('error', () => res.destroy())
-      if (!restart || crashing) return response.pipe(res)
+      if ((!restart && !burst) || crashing) return response.pipe(res)
       // Gate the first bytes after admission, before any event reaches Nova.
       response.on('data', chunk => {
         if (offline) return
         if (!crashing && snapshot().batches.length) {
+          if (burst) {
+            crashing = true
+            record('burst delivery withheld')
+            res.destroy()
+            return
+          }
           response.pause()
           void interrupt().catch(() => close(1))
         } else res.write(chunk)
@@ -155,7 +164,8 @@ try {
   for (const [name, member, endpoint] of [['Atlas', atlas, service.url.href], ['Nova', nova, url]]) {
     const allow = action => ({ action, resource: '*', effect: 'allow' })
     const permissions = [{ action: '*', resource: '*', effect: 'deny' }, allow('agentbus_register'), allow('agentbus_send')]
-    if (name === 'Nova') permissions.push(...['agentbus_attention', 'agentbus_inbox', 'agentbus_ack',
+    if (name === 'Atlas' && process.argv[3] === 'silent') permissions.push(allow('agentbus_broadcast'))
+    if (name === 'Nova' || duplex) permissions.push(...['agentbus_attention', 'agentbus_inbox', 'agentbus_ack',
       'automation_create', 'opencode_list_mcp_events', 'opencode_watch_mcp_event', 'execute'].map(allow))
     mkdirSync(`${root}/${name}`)
     writeFileSync(`${root}/${name}/opencode.json`, JSON.stringify({
@@ -211,7 +221,7 @@ try {
       offline = false
     }
   })
-  log('ready', { root, pid: process.pid, recipient: nova.id, nonce: randomUUID() })
+  log('ready', { root, pid: process.pid, recipient: nova.id, sender: atlas.id, nonce: randomUUID() })
 } catch (e) {
   log('setup failure', { type: e.name, line: e.stack?.split('\n').find(s => s.includes('live-link.mjs')) })
   await close(1)

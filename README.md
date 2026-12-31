@@ -1,5 +1,7 @@
 # AgentBus
 
+The [independent communication matrix](research/runs/AB-M5-COMM-001/README.md) passed 10 of 15 attempts. Run `node research/runs/AB-M5-COMM-001/verify.mjs` to check the stored traces without inference. Treat an ACK as a receipt; validate application results separately.
+
 ScopeCreep Labs research project: can independent agents given a common objective, communication, tasks and cost information organize effective teams? The service enforces access and consistency. Participants decide who does what.
 
 [Phase 1 status and remaining checks](docs/phase-1-audit.md) · [Communication plan](docs/phase-1.md) · [Architecture](docs/design.md) · [Roadmap](docs/roadmap.md)
