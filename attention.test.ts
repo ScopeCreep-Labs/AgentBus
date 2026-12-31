@@ -7,6 +7,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { EventsClientExtension } from '@modelcontextprotocol/client/ext/events'
 import { registry } from './registry.ts'
 import { serve } from './service.ts'
+import { reconcileStartup } from './reconcile.ts'
 
 function fixture(path = ':memory:') {
   let clock = Date.now()
@@ -155,6 +156,126 @@ test('revoking a sender blocks new notifications and replay without removing com
   assert.equal(f.status().grant?.remaining, 2)
 })
 
+test('MCP startup reconciles the saved cursor once, under the original replay budget', async t => {
+  const f = fixture()
+  const server = await serve(f.store, 0, true)
+  const receiver = await connect(server.url, f.b)
+  const stranger = await connect(server.url, f.a)
+  t.after(async () => {
+    await Promise.all([receiver.client.close(), stranger.client.close()])
+    await server.close()
+    f.store.close()
+  })
+  const grant = f.enable()
+  const mail = f.store.mailbox(f.b)
+  const id = f.send()
+  const batch = mail.check(grant, 'lost', true, grant).cursor
+  const args = { grant, batch }
+  const recover = (client = receiver.client, input: Record<string, unknown> = args) =>
+    client.callTool({ name: 'attention_recover', arguments: input })
+  const parse = (result: Awaited<ReturnType<typeof recover>>) => {
+    assert.ok(!result.isError && result.content[0].type === 'text')
+    return JSON.parse(result.content[0].text)
+  }
+  assert.deepEqual(parse(await recover()), { status: 'wait', retry_ms: 5000 })
+  f.tick(5000)
+  assert.equal(mail.check(grant, 'replacement', true, batch).events.length, 0)
+  assert.ok((await recover(stranger.client)).isError)
+  assert.ok((await recover(receiver.client, { ...args, batch: [batch] })).isError)
+  assert.ok((await recover(receiver.client, { ...args, force: true })).isError)
+  assert.ok((await recover(receiver.client, { ...args, batch: randomUUID() })).isError)
+  const results = (await Promise.all([recover(), recover()])).map(parse)
+  assert.deepEqual(results.map(r => r.status).sort(), ['ready', 'skip'])
+  assert.deepEqual(results.find(r => r.status === 'ready'), { status: 'ready', batch, requests: [id] })
+  assert.equal(f.status().grant?.remaining, 1)
+  f.tick(5000)
+  assert.equal(mail.check(grant, 'replacement', false, grant).events.length, 0)
+  assert.equal(f.status().pending, 1)
+  mail.ack(id)
+  assert.deepEqual(parse(await recover()), { status: 'skip' })
+})
+
+test('startup supervisor requires a crash and continuing local consent', async t => {
+  const f = fixture()
+  const server = await serve(f.store, 0, true)
+  const { client } = await connect(server.url, f.b)
+  t.after(async () => { await client.close(); await server.close(); f.store.close() })
+  const grant = f.enable()
+  const mail = f.store.mailbox(f.b)
+  const first = f.send()
+  const second = f.send()
+  const batch = mail.check(grant, 'lost', true, grant).cursor
+  mail.ack(first)
+  f.tick(5000)
+  const received: string[][] = []
+  const options = { grant, batch, unexpectedExit: true, authorized: async () => true,
+    dispatch: async (requests: string[]) => { received.push(requests) } }
+  assert.equal(await reconcileStartup(client, { ...options, unexpectedExit: false }), 'skip')
+  assert.equal(await reconcileStartup(client, { ...options, authorized: async () => false }), 'skip')
+  assert.equal(f.status().grant?.remaining, 2)
+  assert.equal(await reconcileStartup(client, options), 'dispatched')
+  assert.equal(await reconcileStartup(client, options), 'skip')
+  assert.deepEqual(received, [[second]])
+  assert.equal(mail.list('inbox', {}).messages[0].id, second)
+})
+
+test('startup excludes read, answered, paused, stale and unauthorized work', t => {
+  for (const reason of ['read', 'answered', 'pause', 'stalled', 'sender', 'expired', 'disable', 'rotate', 'replayed', 'exhausted']) {
+    const f = fixture()
+    t.after(() => f.store.close())
+    const grant = f.enable()
+    const mail = f.store.mailbox(f.b)
+    if (reason === 'exhausted') {
+      for (let n = 0; n < 2; n++) {
+        const prior = f.send()
+        mail.check(grant, 'lost', true, grant)
+        mail.ack(prior)
+        f.tick(5000)
+      }
+    }
+    const id = reason === 'answered' ? String(f.store.mailbox(f.a).send({
+      to: String(f.store.renew(f.b, true)!.id), body: 'question', key: 'q', wait_ms: 0
+    }).id) : f.send()
+    const batch = mail.check(grant, 'lost', true, grant).cursor
+    f.tick(5000)
+    if (reason === 'read') mail.list('inbox', {})
+    if (reason === 'answered') mail.send({ request_id: id, key: 'answer', body: 'done' })
+    if (reason === 'pause') f.store.mailbox(f.human).pause(true, 0, 'stop')
+    if (reason === 'stalled') f.tick(25000)
+    if (reason === 'sender') f.store.administer(['revoke', 'demo', 'a'])
+    if (reason === 'expired') f.tick(300000)
+    if (reason === 'disable') f.action('disable')
+    if (reason === 'rotate') f.store.provision(['rebind', 'demo', 'b'])
+    if (reason === 'replayed') mail.check(grant, 'new', true, grant)
+    const before = f.action('status')
+    assert.notEqual(mail.recover(grant, batch)?.status, 'ready', reason)
+    assert.deepEqual(f.action('status'), before)
+  }
+})
+
+test('local pause during startup admission suppresses dispatch and never restores the replay', async t => {
+  const f = fixture()
+  const server = await serve(f.store, 0, true)
+  const { client } = await connect(server.url, f.b)
+  t.after(async () => { await client.close(); await server.close(); f.store.close() })
+  const grant = f.enable()
+  const mail = f.store.mailbox(f.b)
+  f.send()
+  const batch = mail.check(grant, 'lost', true, grant).cursor
+  f.tick(5000)
+  let checks = 0
+  const recovery = await reconcileStartup(client, {
+    unexpectedExit: true, grant, batch,
+    authorized: async () => ++checks === 1,
+    dispatch: async () => assert.fail('paused')
+  })
+  assert.equal(recovery, 'skip')
+  assert.equal(checks, 2)
+  assert.equal(f.status().grant?.remaining, 1)
+  assert.equal(f.status().pending, 1)
+  assert.deepEqual(mail.recover(grant, batch), { status: 'skip' })
+})
+
 async function connect(url: URL, token: string) {
   const events = new EventsClientExtension()
   const client = new Client({ name: 'scripted-receiver', version: '1' }, {
@@ -217,6 +338,7 @@ test('native stream requires server opt-in, correct grant and explicit resume af
   const off = await connect(server.url, f.b)
   clients.push(off.client)
   assert.equal(off.events.supported, false)
+  assert.ok(!(await off.client.listTools()).tools.some(t => t.name === 'attention_recover'))
   await server.close()
   server = await serve(f.store, 0, true)
   const b = await connect(server.url, f.b)

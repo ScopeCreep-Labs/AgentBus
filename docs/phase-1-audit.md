@@ -24,6 +24,8 @@ The [reviewed plan](phase-1.md#rollout-and-risks) defines the gates. The [journa
 
 ## Remaining work in order
 
+**Startup reconciliation:** [010](../research/runs/AB-M5-ISO-010/README.md) confirmed delayed rebinding and stalled work. [011](../research/runs/AB-M5-ISO-011/README.md) recovered an unread checkpointed request once using the opt-in MCP supervisor. Native startup alone still failed. Keep already-read or ambiguous work under operator review. Replication and live invalid-checkpoint evidence remain open.
+
 **Client crash update:** [ISO-009](../research/runs/AB-M5-ISO-009/README.md) failed automatic recovery after a saved checkpoint and before ACK. This supersedes the scripted-only status below. Keep M4 open. Establish whether the restarted listener is operational and test authorized inbox reconciliation separately from unassisted recovery, including duplicate side-effect protection and intentional pause controls.
 
 **Restart update:** [ISO-008](../research/runs/AB-M5-ISO-008/README.md) demonstrated one live replay after a server crash before transport delivery. The controller relaunched the server. Invalid checkpoint reconciliation and post-delivery client crashes still have scripted evidence only.

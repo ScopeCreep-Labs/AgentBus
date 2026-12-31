@@ -8,12 +8,15 @@ import { createInterface } from 'node:readline'
 import { setTimeout as delay } from 'node:timers/promises'
 import { DatabaseSync } from 'node:sqlite'
 import { counters, delta, summarize } from './usage.mjs'
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
+import { reconcileStartup } from '../../reconcile.ts'
 
 const trial = process.argv[2] ?? 'preflight'
 const live = /^AB-M5-ISO-\d{3}$/.test(trial)
 const scenario = process.argv[3] ?? 'link'
-if (!['link', 'offline', 'restart', 'client'].includes(scenario)) throw Error('Expected link, offline, restart or client')
-const clientCrash = scenario === 'client'
+if (!['link', 'offline', 'restart', 'client', 'recover'].includes(scenario)) throw Error('Unknown scenario')
+const reconcile = scenario === 'recover'
+const clientCrash = scenario === 'client' || reconcile
 const restart = scenario === 'restart'
 const deliberate = scenario === 'offline'
 if (!live && trial !== 'preflight') throw Error('Expected preflight or AB-M5-ISO-NNN')
@@ -190,12 +193,51 @@ function position(sid, watchID, batch) {
   const profile = new DatabaseSync(`${root}/Nova/.local/share/opencode/opencode.db`, { readOnly: true })
   try {
     return profile.prepare(`SELECT run_count AS runs, status,
+      (SELECT json_extract(value,'$.until') FROM kv WHERE key='automation:leader') AS leaseUntil,
       json_extract(event_position, '$.cursor') = ? AS matched
       FROM automation WHERE session_id = ? AND id = ?`).get(batch, sid, watchID)
   } finally { profile.close() }
 }
 
-async function crashAtCheckpoint(nova, watchID) {
+async function startup(nova, enrolled) {
+  const profile = new DatabaseSync(`${root}/Nova/.local/share/opencode/opencode.db`, { readOnly: true })
+  let batch
+  try {
+    batch = profile.prepare(`SELECT json_extract(event_position,'$.cursor') AS cursor
+      FROM automation WHERE session_id=? AND id=? AND status='active'`).get(nova.sid, enrolled.id)?.cursor
+  } finally { profile.close() }
+  if (!batch) return log('startup result', { status: 'skip' })
+  const server = JSON.parse(readFileSync(`${fixture.root}/Nova/opencode.json`, 'utf8')).mcp.servers.agentbus
+  const client = new Client({ name: 'startup', version: '1' })
+  try {
+    await client.connect(new StreamableHTTPClientTransport(new URL(server.url), {
+      requestInit: { headers: server.headers }
+    }))
+    const grant = enrolled.trigger.args.grant
+    const status = await reconcileStartup(client, {
+      unexpectedExit: true, grant, batch,
+      async authorized() {
+        const watches = await nova.watches()
+        const w = watches.find(item => item.id === enrolled.id)
+        return watches.length === 1 && w?.sessionID === nova.sid && w.status === 'active' &&
+          w.runCount === 1 && w.trigger.server === 'agentbus' && w.trigger.event === 'attention.ready' &&
+          w.trigger.args.grant === grant && w.action.prompt === enrolled.action.prompt &&
+          position(nova.sid, w.id, batch)?.matched === 1
+      },
+      async dispatch(requests) {
+        check(requests.length === 1, 'unexpected recovery scope')
+        log('startup dispatch', { count: requests.length })
+        await nova.api(`session/${nova.sid}/prompt`, {
+          text: `Startup recovery. Handle only request ${requests[0]}. ${enrolled.action.prompt}`
+        })
+      }
+    })
+    log('startup result', { status })
+  } finally { await client.close() }
+}
+
+async function crashAtCheckpoint(nova, enrolled) {
+  const watchID = enrolled.id
   const deadline = performance.now() + 60000
   while (performance.now() < deadline) {
     const batch = db.prepare('SELECT id FROM batches').get()
@@ -212,6 +254,7 @@ async function crashAtCheckpoint(nova, watchID) {
             log('post-crash receipt', { ...receipt, durable })
             check(durable?.matched && durable.runs === 1 && receipt.acknowledged_at === null, 'missed crash boundary')
           })
+          if (reconcile) await startup(nova, enrolled)
           return { start, stream }
         }
       }
@@ -274,7 +317,8 @@ async function main() {
   let recovery
   if (clientCrash) {
     stage = 'client checkpoint'
-    ;[, recovery] = await Promise.all([sender, crashAtCheckpoint(nova, watchID)])
+    const results = await Promise.all([sender, crashAtCheckpoint(nova, watches[0])])
+    recovery = results[1]
   } else await sender
   const mail = () => db.prepare(`SELECT m.*,r.read_at,r.acknowledged_at FROM messages m JOIN receipts r ON m.id=r.message_id ORDER BY m.seq`).all()
   const [sent] = mail()
@@ -283,7 +327,14 @@ async function main() {
     check(sent?.body === fixture.nonce && sent.recipient === fixture.recipient && sent.kind === 'request', 'request mismatch')
     const { start, stream } = recovery
     log('client observation started', { start })
-    await delay(Math.max(0, start + 60000 - Date.now()))
+    for (const seconds of [0, 31, 61, 95]) {
+      await delay(Math.max(0, start + seconds * 1000 - Date.now()))
+      const current = db.prepare('SELECT id FROM batches').get()
+      const bound = db.prepare('SELECT stream FROM grants').get().stream
+      log('scheduler sample', { seconds: (Date.now() - start) / 1000,
+        rebound: !!bound && bound !== stream, saved: position(nova.sid, watchID, current.id),
+        ack: mail()[0].acknowledged_at })
+    }
     const batch = db.prepare('SELECT id,opened,deadline,state,replayed FROM batches').get()
     const saved = position(nova.sid, watchID, batch.id)
     const [original, reply] = mail()
@@ -301,7 +352,8 @@ async function main() {
     const [a, b, final] = await Promise.all([atlas.report(), nova.report(), nova.watches()])
     check(!a.synthetic.length && b.synthetic.length === 1 && final.length === 1 &&
       final[0].id === watchID && final[0].runCount === 1 && mail().length === 2 &&
-      saved?.matched && batch.state === 'complete' && !batch.replayed, 'unexpected activation')
+      saved?.matched && batch.state === 'complete' &&
+      (reconcile ? batch.replayed >= start && rebound && rebound !== stream : !batch.replayed), 'unexpected activation')
     return log('pass', { scenario })
   }
   check(mail().length === 1 && sent.body === fixture.nonce && sent.recipient === fixture.recipient &&
