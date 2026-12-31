@@ -24,6 +24,8 @@ The [reviewed plan](phase-1.md#rollout-and-risks) defines the gates. The [journa
 
 ## Remaining work in order
 
+**Client crash update:** [ISO-009](../research/runs/AB-M5-ISO-009/README.md) failed automatic recovery after a saved checkpoint and before ACK. This supersedes the scripted-only status below. Keep M4 open. Establish whether the restarted listener is operational and test authorized inbox reconciliation separately from unassisted recovery, including duplicate side-effect protection and intentional pause controls.
+
 **Restart update:** [ISO-008](../research/runs/AB-M5-ISO-008/README.md) demonstrated one live replay after a server crash before transport delivery. The controller relaunched the server. Invalid checkpoint reconciliation and post-delivery client crashes still have scripted evidence only.
 
 **Replication update:** [AB-M5-REP-001](../research/runs/AB-M5-REP-001/README.md) passed three independent-service LINK and three OFFLINE attempts, including live accounting and local resource measurements. This supersedes the pending replication items below for these two cases only. Live restart, checkpoint gaps and the other matrix cases remain open.

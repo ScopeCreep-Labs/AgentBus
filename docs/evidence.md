@@ -1,5 +1,9 @@
 # Research journal: OpenCode event activation
 
+## AB-M5-ISO-009 · 2026-12-31 UTC · receiver crash after checkpoint
+
+[Failed automatic recovery](../research/runs/AB-M5-ISO-009/README.md). The receiver saved the original cursor and synthetic input before SIGKILL. After explicit process relaunch, the watch record remained active but no fresh grant binding was observed. The request remained unread and unacknowledged through 60.008 s. No assisted retry. Preserve this separately from the successful server crash before delivery.
+
 ## AB-M5-ISO-008 · 2026-12-31 UTC · live server crash
 
 [Trace, settings and verifier](../research/runs/AB-M5-ISO-008/README.md). Withheld delivery after admission, killed the disposable AgentBus process and explicitly relaunched on the same port and store. The surviving M4 watch received one replay, replied at 6.898 s and acknowledged at 8.228 s from relaunch command. No duplicate activation. One independent-service pilot; no live invalid-cursor claim.
