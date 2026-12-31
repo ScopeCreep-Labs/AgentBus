@@ -1,5 +1,82 @@
 # Research journal: OpenCode event activation
 
+## AB-P1-ACCEPT-001 · 2026-12-31 UTC · local research integration
+
+[Acceptance report and accounting](../research/runs/AB-P1-ACCEPT-001/README.md). Reran local checks and eight historical verifiers at `ea6c7b8` without participant inference. Of 45 isolated attempts, 37 met their individual criteria. Keep the eight failures visible and the broad activation gate open. Recommend tools-only integration into `dev` with optional activation for controlled research.
+
+## AB-M5-COMM-003 · 2026-12-31 UTC · staggered ACKs
+
+[Three live bursts and controlled split](../research/runs/AB-M5-COMM-003/README.md). The baseline admitted a second batch between ACKs. A 500 ms grace period for already-read candidates prevented this in the simulated ISO-042 sequence. A real MCP subscription with a controlled clock delivered the one unfinished request after reconnect. All three live repetitions passed with three-item initial batches, so they did not exercise the split.
+
+## AB-M5-COMM-002 · 2026-12-31 UTC · explicit message instructions
+
+[Nine trials and trace verifier](../research/runs/AB-M5-COMM-002/README.md). Literal JSON sender inputs and a receiver example yielded 18 exact replies and ACKs. Eight trials passed. ISO-042 admitted two batches because the first opened between commits and completed between ACKs. The extra wake caused no duplicate send. A simulated-clock test reproduced the split and compared ACK order. No production changes.
+
+## AB-M5-COMM-001 · 2026-12-31 UTC · independent communication
+
+[Three rounds and all 15 traces](../research/runs/AB-M5-COMM-001/README.md). SILENT and BUSY passed all rounds. IDLE and DUPLEX passed once each; BURST twice. Four payload failures and one interrupted attempt prevent acceptance. Separate outbound nonce, echoed text and reply-key comparisons from wake and ACK counts. No production changes.
+
+## AB-M5-REP-002 · 2026-12-31 UTC · recovery repetitions and suppression
+
+[Seven attempts, traces and verifier](../research/runs/AB-M5-REP-002/README.md). Both server restart repetitions and both supervised receiver restart repetitions passed. A paused project, invalid supervisor checkpoint and committed reply before receiver death each suppressed recovery through 95 seconds. All three controls preserved unresolved receipts. The invalid checkpoint control tested rejection on the supervisor connection, leaving OpenCode's own valid cursor intact. No production changes.
+
+## AB-M5-ISO-010 and 011 · 2026-12-31 UTC · startup reconciliation
+
+[010](../research/runs/AB-M5-ISO-010/README.md) reproduced the missed ACK. OpenCode's prior scheduler lease survived the receiver crash beyond the 30 s batch deadline. The watch binding changed by 61 s, but the request remained unread through 95 s. The first MCP regression failed on the missing `attention_recover` tool. [011](../research/runs/AB-M5-ISO-011/README.md) used an opt-in supervisor to request the single replay over MCP and queue an automated recovery prompt. Exact reply 7.366 s and ACK 8.130 s from relaunch readiness, before native watch rebinding. One trial per condition. The unusually large 011 coordinator counter delta is preserved separately; full attribution is unknown.
+
+## AB-M5-ISO-009 · 2026-12-31 UTC · receiver crash after checkpoint
+
+[Failed automatic recovery](../research/runs/AB-M5-ISO-009/README.md). The receiver saved the original cursor and synthetic input before SIGKILL. After explicit process relaunch, the watch record remained active but no fresh grant binding was observed. The request remained unread and unacknowledged through 60.008 s. No assisted retry. Preserve this separately from the successful server crash before delivery.
+
+## AB-M5-ISO-008 · 2026-12-31 UTC · live server crash
+
+[Trace, settings and verifier](../research/runs/AB-M5-ISO-008/README.md). Withheld delivery after admission, killed the disposable AgentBus process and explicitly relaunched on the same port and store. The surviving M4 watch received one replay, replied at 6.898 s and acknowledged at 8.228 s from relaunch command. No duplicate activation. One independent-service pilot; no live invalid-cursor claim.
+
+## AB-M5-REP-001 · 2026-12-31 UTC · independent recovery replication
+
+[Six traces, measurements and verifier](../research/runs/AB-M5-REP-001/README.md). Three LINK trials recovered automatically; three OFFLINE controls stayed paused after reconnect and recovered after explicit resume. No replay or duplicate activation. Median ACK 9.789 s from link release and 4.495 s from explicit resume. Coordinator and participant accounting reconciled across all attempts. Same host and fixed provider direction throughout.
+
+## AB-M5-USAGE-001 · 2026-12-31 UTC · bounded usage measurements
+
+[Protocol, measurements and fixture](../research/runs/AB-M5-USAGE-001/README.md). Two credential-free preflights recorded zero participant usage. Separately sampled coordinator windows included implementation or verification work. Historical replay reproduced the isolated LINK totals and the deliberate disconnect totals including failed enrollment and pause traffic. Next live validation must capture coordinator boundaries and preserve each attempt's accounting record.
+
+## AB-M5-ISO-001 · 2026-12-31 UTC · independent client services
+
+[Protocol and measurements](../research/runs/AB-M5-ISO-001/README.md). The first credential-free preflight queried the catalog too early. Bounded startup checks passed before live enrollment. With explicit temporary import approval, two private OpenCode processes used separate coding plans. GLM-5.4 sent one request during a 19.025 s MiniMax-M4 link outage. On restoration M4 received a synthetic input after 14.567 s, replied after 17.924 s and acknowledged after 19.059 s. One admission, no replay, no duplicate in the 60-second quiet check. Both private services and temporary profiles removed. One same-host pilot; no independent provider billing measurement or reliability estimate.
+
+## AB-M5-OFFLINE-001 and 002 · 2026-12-31 UTC · intentional client disable
+
+[001 failed enrollment](../research/runs/AB-M5-OFFLINE-001/README.md) after a tool path mismatch. [002 repeated with corrected instructions](../research/runs/AB-M5-OFFLINE-002/README.md). Nova's tools reconnected but the watch stayed paused through 69.510 s, with no batch or receipt read. Explicit resume produced one exact reply in 3.957 s and ACK in 5.509 s. No duplicate delivery. A synthetic pause notice produced an assistant response before Atlas sent the request (97 input, 14 output, 7,288 cache reads). Count control traffic separately from event admissions. Both trials used the existing shared OpenCode service. No production changes.
+
+## AB-M5-LINK-001 · 2026-12-31 UTC · live link recovery
+
+[Trial protocol, prompts, timestamps and counters](../research/runs/AB-M5-LINK-001/README.md). Two fresh Luna sessions used the schema-v7 service. After a 17.776 s recipient-only outage, a pending unread request triggered one synthetic input 10.539 s after restoration. The exact informational reply followed at 17.050 s and acknowledgement at 18.879 s. No manual recovery, replay or second activation through 62.287 s after the receiver returned to idle. The two sessions shared an OpenCode service. Independent inference services and replicated live controls remain open.
+
+## AB-M4-003 · 2026-12-31 UTC · process restart and receipt recovery
+
+[Protocol, initial failure and final checks](../research/runs/AB-M4-003/README.md). A surviving scripted client recovered without a new subscription call after the harness killed and relaunched AgentBus. Project pause survived a separate crash. A replacement client explicitly reconciled an outstanding receipt after checkpoint rejection. A separate stopped database copy preserved the original pause and pending work. Initial run 3/4: the harness sampled the cursor before releasing the delivered event. After correcting that timing assumption, two runs passed 4/4 each. Adding grant disable, revocation, rebind and tools-only controls yielded two 8/8 passes. No inference, automatic process supervisor or live OpenCode watch was tested.
+
+## AB-M4-002 · 2026-12-31 UTC · isolated clients and recipient-only loss
+
+[Protocol and all four runs](../research/runs/AB-M4-002/README.md). Two separate SDK processes used the current local service. The same receiver subscription recovered after an interrupted stream and one failed reconnect. The paused control retained the request and all three admissions through the post-reconnect observation window. Only explicit project resume allowed publication. Two OpenCode processes independently discovered the event in each of two additional checks. These results cover separate layers; a live client watch, deliberate client disable and provider execution remain unverified. No service changes.
+
+## AB-P1-AUDIT-001 · 2026-12-31 UTC · merged baseline
+
+The owner requested a requirements audit after PR #1. Question: which [Phase 1 gates](phase-1.md#rollout-and-risks) have reproducible local evidence? Expected the merged tree to preserve the existing tests. GPT-6.3 Astra checked `dev` at `0c7ec9be8878aea826f3de616fcee994385c1dcb` on `phase-1/completion`. The tree matched PR head `df8c682`. Linux x86-64, Ryzen 7 7800X3D, Node 26.13.0, OpenCode 2.7.0 environment. No live participant prompts, model trials, grant policy changes or real messages. CPU and peak memory were not measured.
+
+Reproduce from the [root setup](../README.md#reproduce-without-inference) and [optional reporter setup](../experiments/opencode/runtime/README.md). With dependencies installed, the following ran against the merged code:
+
+|Command from repository root|Observed|
+|---|---|
+|`npm run check` and `npm --prefix experiments/opencode run check`|Both passed.|
+|`npm test` and `npm --prefix experiments/opencode test`|33/33 root tests (3.533 s) and 3/3 observer tests (0.323 s). No skips.|
+|`npm run test:web`|Passed sign-in, messaging, scope, publication controls, board, request failure, refresh and sign-out.|
+|`bash smoke.sh`|Two private clients each discovered the fixture and listed tools.|
+|`bash experiments/opencode/discovery.sh`|The current service advertised `attention.ready` with grant and batch.|
+|`bash experiments/opencode/runtime/smoke.sh`|Atlas remained named through build → plan and Luna → Astra selection changes.|
+
+These checks establish connectivity, event discovery and runtime reporting separately. They cannot demonstrate a live watch recovering across independent services. No temporary diagnostics retained. See the [audit and remaining checks](phase-1-audit.md).
+
 ## AB-KB-006 vs AB-KB-007 · Does coordination reduce total token use?
 
 **Overall usage remains unknown.** The same three agents reported 55.2% fewer combined input and output tokens during coordinated integration. Meridian's coordinating conversation was unmetered for this task. Also, 006 built from the pre-board source and negotiated its architecture, while 007 started from 005 with a completed review. One run per condition cannot isolate the effect of coordination.

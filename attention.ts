@@ -8,6 +8,7 @@ const interval = 5_000
 const timeout = 30_000
 const allowance = 3
 const batchSize = 3
+const ackGrace = 500
 
 export function installAttention(db: DatabaseSync) {
   db.exec(`
@@ -139,6 +140,45 @@ export function attention(db: DatabaseSync, now: () => number) {
     })
   }
 
+  function debit(grant: string, at: number) {
+    db.prepare('UPDATE grants SET remaining=remaining-1,next_allowed=? WHERE id=?').run(at + interval, grant)
+  }
+
+  // Startup and transport retries compete for the same single replay.
+  function replay(id: string, at: number) {
+    return db.prepare(`UPDATE batches SET replayed=? WHERE id=? AND state='active' AND replayed IS NULL
+      AND NOT EXISTS(SELECT 1 FROM batch_items i JOIN messages m ON m.id=i.message_id
+        JOIN members s ON s.id=m.sender JOIN receipts r ON r.message_id=m.id AND r.recipient=m.recipient
+        WHERE i.batch=batches.id AND r.acknowledged_at IS NULL AND s.token_hash IS NULL)`).run(at, id).changes
+  }
+
+  // A restarted consumer may have durably checkpointed the notification
+  // before handling it. Never reopen the stream or extend the batch deadline.
+  function recover(hash: string, grant: string, batch: string) {
+    return atomic(at => {
+      const row = db.prepare(`SELECT m.id,m.project,g.remaining,g.next_allowed FROM grants g
+        JOIN members m ON m.id=g.member AND m.generation=g.generation
+        JOIN batches b ON b.grant_id=g.id AND b.member=m.id
+        WHERE m.token_hash=? AND g.id=? AND b.id=? AND g.disabled IS NULL AND g.expires>?`)
+        .get(hash, grant, batch, at)
+      if (!row) return null
+      settle(String(row.id), at)
+      const skip = { status: 'skip' }
+      if (!row.remaining || paused(String(row.project))) return skip
+      const items = db.prepare(`SELECT i.message_id,r.read_at,q.reply_id FROM batch_items i
+        JOIN batches b ON b.id=i.batch JOIN receipts r ON r.message_id=i.message_id AND r.recipient=b.member
+        LEFT JOIN questions q ON q.request_id=i.message_id
+        WHERE b.id=? AND b.state='active' AND b.replayed IS NULL AND r.acknowledged_at IS NULL
+        ORDER BY i.rowid`).all(batch)
+      // A read or linked answer may precede a non-repeatable side effect.
+      if (!items.length || items.some(i => i.read_at !== null || i.reply_id !== null)) return skip
+      if (at < Number(row.next_allowed)) return { status: 'wait', retry_ms: Number(row.next_allowed) - at }
+      if (!replay(batch, at)) return skip
+      debit(grant, at)
+      return { status: 'ready', batch, requests: items.map(i => i.message_id) }
+    })
+  }
+
   // Each new subscription takes ownership only after validation. An older
   // stream cannot reclaim the grant on its next periodic check.
   function check(hash: string, grant: string, stream: string, opening: boolean, cursor: string | null) {
@@ -157,24 +197,29 @@ export function attention(db: DatabaseSync, now: () => number) {
       const idle = { events: [], cursor: cursor ?? grant }
       if (cursor === null || !row.remaining || at < Number(row.next_allowed) || paused(String(row.project))) return idle
 
-      const active = db.prepare(`SELECT id,replayed FROM batches WHERE member=? AND state='active'`).get(member)
+      const active = db.prepare(`SELECT id FROM batches WHERE member=? AND state='active'`).get(member)
       let id: string
       if (active) {
         id = String(active.id)
-        if (cursor === id || active.replayed !== null) return idle
-        // A replay represents the same fixed set. Withhold it if any
-        // unresolved request has lost sender authorization.
-        if (db.prepare(`SELECT 1 FROM batch_items i JOIN messages m ON m.id=i.message_id
-          JOIN members s ON s.id=m.sender JOIN receipts r ON r.message_id=m.id AND r.recipient=m.recipient
-          WHERE i.batch=? AND r.acknowledged_at IS NULL AND s.token_hash IS NULL`).get(id)) return idle
-        db.prepare('UPDATE batches SET replayed=? WHERE id=?').run(at, id)
+        if (cursor === id || !replay(id, at)) return idle
       } else {
-        const pending = db.prepare(`SELECT m.id FROM messages m JOIN outbox o ON o.message_id=m.id
+        const pending = db.prepare(`SELECT m.id,r.read_at FROM messages m JOIN outbox o ON o.message_id=m.id
           JOIN members s ON s.id=m.sender AND s.project=m.project AND s.token_hash IS NOT NULL
           JOIN receipts r ON r.message_id=m.id AND r.recipient=m.recipient
           WHERE m.project=? AND m.recipient=? AND m.kind='request' AND o.published_at IS NULL
             AND r.acknowledged_at IS NULL ORDER BY m.seq LIMIT ?`).all(row.project, member, batchSize)
         if (!pending.length) return idle
+        // One inbox read can span fixed batches. Give in-flight ACKs a short
+        // window measured from completion, never from the latest stream check.
+        if (pending.every(item => item.read_at !== null) && Number(row.expires) > at + ackGrace) {
+          const latestRead = Math.max(...pending.map(item => Number(item.read_at)))
+          const recent = db.prepare(`SELECT 1 FROM batches b JOIN batch_items i ON i.batch=b.id
+            JOIN receipts r ON r.message_id=i.message_id AND r.recipient=b.member
+            WHERE b.grant_id=? AND b.state='complete' AND r.acknowledged_at>=?
+              AND r.acknowledged_at>? AND r.acknowledged_at<=? LIMIT 1`)
+            .get(grant, latestRead, at - ackGrace, at)
+          if (recent) return idle
+        }
         id = randomUUID()
         db.prepare(`INSERT INTO batches(id,grant_id,member,opened,deadline,state)
           VALUES(?,?,?,?,?,'active')`).run(id, grant, member, at, at + timeout)
@@ -183,9 +228,9 @@ export function attention(db: DatabaseSync, now: () => number) {
           db.prepare('UPDATE outbox SET published_at=? WHERE message_id=?').run(at, item.id)
         }
       }
-      db.prepare('UPDATE grants SET remaining=remaining-1,next_allowed=? WHERE id=?').run(at + interval, grant)
+      debit(grant, at)
       return { cursor: id, events: [{ eventId: id, timestamp: new Date(at).toISOString(), data: { batch: id } }] }
     })
   }
-  return { administer, status, check }
+  return { administer, status, check, recover }
 }

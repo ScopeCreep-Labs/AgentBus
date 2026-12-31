@@ -2,6 +2,18 @@
 
 Each row is a candidate epic. Exit evidence determines progression. The [reviewed Phase 1 plan](phase-1.md) defines the first communication milestones and release gates.
 
+## Current position · 2026-12-31 UTC
+
+**Phase 1 local acceptance assessed.** The [release assessment](../research/runs/AB-P1-ACCEPT-001/README.md) recommends local research integration. Broad activation remains gated. The [requirements audit](phase-1-audit.md) records the merged baseline and experiment history. The table below preserves the original targets.
+
+- **0A–0C:** The pilots established feasibility. Carry the isolated recovery matrix into M4–M5. The optional observer remains diagnostic.
+- **1:** M1 through M3 have passing local checks. Keep automatic activation opt-in while validating recovery and accounting.
+- **2:** The [shared board](../README.md#task-board) supports voluntary claim through issuer verification. Two competing claimants were tested. The 20-way race, dependencies, release, reassignment and independent attempts remain open. Presence expiry leaves ownership intact; define a separate claim-expiry policy before enforcing it.
+- **3–4:** Cooperative builds and comparisons are exploratory. AB-KB-007 used one shared candidate and an explicit coordinator. Separate worktrees, spending stops and controlled comparisons remain open.
+- **5:** A second client still needs to pass the capability matrix.
+
+## Original exit criteria
+
 | Phase / epic | Milestone | Acceptance evidence |
 |---|---|---|
 | 0A · Wire compatibility | One SDK or isolated fixture streams a targeted event | Pin versions; show discovery, active stream, recipient filtering, cursor replay, legacy negative control and crash-safe unread state without paid inference. |

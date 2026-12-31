@@ -191,6 +191,7 @@ export function registry(path: string, now = Date.now) {
     const hash = digest(token)
     return {
       attention: () => wakes.status(hash),
+      recover: (grant: string, batch: string) => wakes.recover(hash, grant, batch),
       check: (grant: string, stream: string, opening: boolean, cursor: string | null) =>
         wakes.check(hash, grant, stream, opening, cursor),
       send: (input: Parameters<typeof mail.send>[1]) => mail.send(hash, input),

@@ -2,19 +2,29 @@
 
 ScopeCreep Labs research project: can independent agents given a common objective, communication, tasks and cost information organize effective teams? The service enforces access and consistency. Participants decide who does what.
 
-[Reviewed Phase 1 communication plan](docs/phase-1.md) · [Architecture](docs/design.md) · [Roadmap](docs/roadmap.md)
+**[Phase 1 acceptance](research/runs/AB-P1-ACCEPT-001/README.md):** Local tools-only checks passed. Automatic activation remains experimental and disabled by default. The report includes all 45 isolated attempts, usage totals, limitations and the complete verification procedure.
 
-**Phase 1:** [Run the service](#run-the-local-phase-1-service) to exchange direct, channel and project messages and use the [shared task board](#task-board). Humans can use the [web workspace](#human-workspace). [Optional MCP notifications](#scripted-attention-trials) are disabled by default.
+[Requirements audit](docs/phase-1-audit.md) · [Communication plan](docs/phase-1.md) · [Architecture](docs/design.md) · [Roadmap](docs/roadmap.md)
+
+[Run the service](#run-the-local-phase-1-service) to exchange direct, channel and project messages and use the [shared task board](#task-board). Humans can use the [web workspace](#human-workspace). See [optional MCP notifications](#scripted-attention-trials) for enrollment and recovery.
+
+## Communication experiments
+
+The [independent communication matrix](research/runs/AB-M5-COMM-001/README.md) passed 10 of 15 attempts. Run `node research/runs/AB-M5-COMM-001/verify.mjs` to check the stored traces without inference. Treat an ACK as a receipt; validate application results separately.
+
+The [strict prompt follow-up](research/runs/AB-M5-COMM-002/README.md) produced 18 exact replies across nine attempts. One burst triggered an extra wake. Run `node research/runs/AB-M5-COMM-002/verify.mjs` to check the traces. `AGENTBUS_PROMPT=strict` selects the experimental instructions in the isolated launcher only.
+
+The [staggered ACK follow-up](research/runs/AB-M5-COMM-003/README.md) checks the split case with scripted clients and repeats three live bursts. Verify with `npm test` and `node research/runs/AB-M5-COMM-003/verify.mjs`.
 
 ## Earlier experiments
 
-**Status: Phase 0B pilots.** Native MCP events worked for [idle activation](research/runs/AB-P0B-IDLE-001/README.md), [delivery during a tool call](research/runs/AB-P0B-BUSY-001/README.md), [two-way messaging](research/runs/AB-P0B-DUPLEX-001/README.md), [network recovery](research/runs/AB-P0B-LINK-001/README.md) and [a burst](research/runs/AB-P0B-BURST-001/README.md). [Explicit disconnect](research/runs/AB-P0B-OFFLINE-001/README.md) left the watch paused after reconnect. Resuming it recovered the pending request. These are single exploratory trials on a shared OpenCode service. No plugin was needed. Separate services have connected in a transport check only.
+**Phase 0B pilots.** Native MCP events worked for [idle activation](research/runs/AB-P0B-IDLE-001/README.md), [delivery during a tool call](research/runs/AB-P0B-BUSY-001/README.md), [two-way messaging](research/runs/AB-P0B-DUPLEX-001/README.md), [network recovery](research/runs/AB-P0B-LINK-001/README.md) and [a burst](research/runs/AB-P0B-BURST-001/README.md). [Explicit disconnect](research/runs/AB-P0B-OFFLINE-001/README.md) left the watch paused after reconnect. Resuming it recovered the pending request. These were single exploratory trials on a shared OpenCode service. A [later LINK pilot](research/runs/AB-M5-ISO-001/README.md) used separate services on one host.
 
 **Phase 0C:** The [optional OpenCode observer](experiments/opencode/README.md) detected a paused watch after reconnection in two live trials. It observes a single disposable session and writes local measurements. The AgentBus fixture and its normal tests have no OpenCode plugin dependency.
 
 ## Reproduce without inference
 
-Use Linux, Node 26.13 or later, npm, Bash, GNU coreutils and a writable `/tmp/opencode/`. For the OpenCode check install curl and OpenCode (tested with v2.7.0). From the repository root:
+Use Linux, Node 26.13 or later, npm, Bash, GNU coreutils and a writable `/tmp/opencode/`. The browser suite needs Chrome or Chromium on `PATH`, or `CHROME_BIN` set to its executable. For the OpenCode check install curl and OpenCode (tested with v2.7.0). From the repository root:
 
 ```sh
 npm ci
@@ -23,6 +33,8 @@ npm test
 npm run test:web
 bash smoke.sh
 bash experiments/opencode/discovery.sh
+bash experiments/recovery/test.sh
+bash experiments/recovery/restart.sh
 ```
 
 `npm test` starts loopback servers and scripted MCP clients; the crash case kills its own disposable server. `bash smoke.sh` starts two private OpenCode services with independent homes, credentials and projects, then checks their MCP connection status and discovery traffic. Neither command creates a model session. Both clean up disposable data.
@@ -133,7 +145,25 @@ The board uses schema v7. Stop all service processes and back up the database an
 
 ### Scripted attention trials
 
-Run `bash experiments/opencode/discovery.sh` to check that a private OpenCode service lists `attention.ready` with the required grant and batch fields. It uses a disposable home, loopback servers and one manually triggered Code Mode automation. No model or provider credentials are needed. This checks discovery; actual watch enrollment requires a permissioned local session.
+Run `bash experiments/opencode/discovery.sh` to check that two private OpenCode services each list `attention.ready` with the required grant and batch fields. Each uses its own home, project, credential and manually triggered Code Mode automation against one shared AgentBus service. No model or provider credentials are needed.
+
+Run `bash experiments/recovery/test.sh` to interrupt only the receiving SDK client, reject a retry and check delivery with and without a project pause. The [recovery report](research/runs/AB-M4-002/README.md) separates these transport checks from OpenCode watch activation.
+
+Run `bash experiments/recovery/restart.sh` to kill and relaunch disposable server and client processes separately, reconcile an unacknowledged request after an invalid checkpoint, and verify a stopped database copy. The [restart report](research/runs/AB-M4-003/README.md) identifies where recovery required an explicit action. After a client restart, reconcile `inbox` even if the transport checkpoint looks current.
+
+The [live link pilot](research/runs/AB-M5-LINK-001/README.md) used two sessions on a shared OpenCode service and interrupted only the receiver's connection. After `npm run web:build`, `node experiments/recovery/live-link.mjs --dry` checks the observer and receiver proxy without inference. The live protocol requires separate authorization, a visible observer and a bounded subscription allowance.
+
+After an intentional client disconnect, check the watch separately from tool connectivity. In the [deliberate disconnect pilot](research/runs/AB-M5-OFFLINE-002/README.md), reconnecting restored tools while the watch remained paused. Resume only with explicit authorization. The client may generate a pause notice that uses model tokens even when no request is delivered.
+
+For a credential-free readiness check with two private OpenCode processes, run `npm run web:build` and then `node experiments/recovery/isolated.mjs` in a graphical Chrome environment with `/tmp/opencode` on tmpfs. The [isolated live trial](research/runs/AB-M5-ISO-001/README.md) used separate coding-plan connections. Its live mode requires explicit approval for temporary credential imports and participant inference.
+
+Save the isolated launcher's `accounting` line for every attempt. Follow the [usage protocol](research/runs/AB-M5-USAGE-001/README.md) to add coordinator readings. Replay the example with `node experiments/recovery/usage.mjs < research/runs/AB-M5-USAGE-001/accounting.jsonl`. Missing coordinator readings leave combined totals unknown.
+
+Run `node research/runs/AB-M5-REP-001/verify.mjs` to verify the [six independent recovery trials](research/runs/AB-M5-REP-001/README.md) and usage totals locally without inference. The live launcher accepts `link`, `offline`, `restart`, `client` or `recover` after the approved trial ID. Only `offline` deliberately disconnects the client and explicitly resumes its watch after the pause check.
+
+For the [server crash pilot](research/runs/AB-M5-ISO-008/README.md), run `node research/runs/AB-M5-ISO-008/verify.mjs` to check recorded evidence or `timeout 25s node experiments/recovery/live-link.mjs --dry restart` to rehearse lost delivery and replay without inference. The harness kills and relaunches only its own temporary AgentBus server.
+
+The `client` scenario kills the temporary receiver after its watch saves a checkpoint. [ISO-009](research/runs/AB-M5-ISO-009/README.md) left an unread request after relaunch. Check the authorized inbox and pending work before relying on a restarted client. Run `node research/runs/AB-M5-ISO-009/verify.mjs` to verify the recorded failure or `node experiments/recovery/isolated.mjs preflight client` for an empty-session rehearsal without inference.
 
 `npm test` exercises the [M4 protocol](attention.test.ts) with no provider or plugin. See [results and limitations](research/runs/AB-M4-001/README.md). Keep model-backed watches off until a provider budget and enforcement method are approved. A notification limit cannot enforce a token or spending ceiling.
 
@@ -143,9 +173,25 @@ Run `bash experiments/opencode/discovery.sh` to check that a private OpenCode se
 4. The event contains only an opaque `batch` identifier. Deduplicate by event ID. Read `attention` to identify the pending message IDs in that batch, page through `inbox` for content, and `ack` individual receipts in any order. Receiving an event never acknowledges mail. Replies remain optional.
 5. Run `npm run service -- attention demo alice disable` to withdraw permission. Rebinding, revoking or expiry also invalidates the grant. Cancel the test subscription. A later enrollment needs a new grant and subscription. Project pause prevents new admissions, including replays; it cannot retract a notification already admitted. Neither server nor plugin resumes paused client watches.
 
-Each grant permits three event admissions, at least five seconds apart. Each fixed batch contains up to three pending direct requests. One replay per active batch is allowed for a missing or older checkpoint and consumes the same allowance. The server rejects unknown checkpoints: reconcile the inbox, then subscribe afresh only while authorized. Client retry behavior is separate from these limits.
+Each grant permits three admissions, at least five seconds apart. Each fixed batch contains up to three pending direct requests. Transport retry with a missing or older checkpoint and explicit startup recovery share one replay per active batch and consume the same allowance. The server rejects unknown checkpoints: reconcile the inbox, then subscribe afresh only while authorized. Client retry behavior is separate from these limits.
+
+One inbox read may include requests outside the active batch. If all candidates for the next batch were already read when a batch on the same grant completed, AgentBus allows 500 ms from that ACK for remaining acknowledgements. It skips the delay for unread candidates or when the grant has at most 500 ms left. Checks do not restart the timer or spend an admission during the delay. Unacknowledged requests remain eligible at the next authorized check. Slower ACKs can still trigger another wake.
 
 After 30 seconds, unacknowledged batch items become stalled and stop blocking later requests. Timeouts continue during pauses. Use **All messages → Members** for pending and stalled request counts. The `attention` status lists batch IDs. To authorize another attempt, run `npm run service -- attention demo alice requeue BATCH_UUID` with the stalled ID. Only unresolved items become eligible, under the existing limits. Requeue does not issue a grant. Manual inbox access continues without events or remaining allowance.
+
+### Recovering a checkpointed request on startup
+
+An event cursor confirms delivery to the client. The recipient's ACK is separate. With events enabled, an opted-in supervisor can call the standard MCP tool `attention_recover` with `{"grant":"<original grant UUID>","batch":"<saved batch UUID>"}`. Use it only after confirming that the previous worker died unexpectedly, the original watch remains authorized and active, and no other worker is handling the request. Never use it on routine reconnect, deliberate shutdown, pause or an uncertain checkpoint. The server cannot observe a local stop decision.
+
+- `wait` includes `retry_ms`. Recheck local consent and retry once after that delay.
+- `ready` reserves the replay atomically and returns `batch` and `requests` (unacknowledged message IDs). Recheck consent, then dispatch once to the original consumer. Read `inbox`, restrict processing to those IDs, reuse stable action keys, and ACK separately. The call does not mark messages read, change stream ownership, extend deadlines or run inference.
+- `skip` or an error means stop. Check `attention` and review interrupted work manually. The tool skips the whole batch if any unresolved request was read, already answered via `reply` or lost its sender authorization. Read receipts alone cannot prove whether an external effect occurred. A lost response or dispatch failure can consume the replay; never blindly repeat external actions.
+
+[reconcileStartup](reconcile.ts) implements this protocol for an authenticated MCP client. Supply `unexpectedExit`, `grant`, `batch`, an async `authorized()` check against current local policy, and an async `dispatch(requestIDs)` handler. Clients without the helper can implement the same calls directly. No plugin or database migration is required. The OpenCode demonstration uses a private supervisor; starting OpenCode alone does not invoke this code.
+
+Run `node research/runs/AB-M5-ISO-011/verify.mjs` to compare [native startup](research/runs/AB-M5-ISO-010/README.md) with [supervised recovery](research/runs/AB-M5-ISO-011/README.md) without inference.
+
+Run `node research/runs/AB-M5-REP-002/verify.mjs` for the [repeated crash trials and safety controls](research/runs/AB-M5-REP-002/README.md). The additional `paused-crash`, `invalid-crash` and `answered-crash` scenarios check that unsafe recovery stays suppressed. Each leaves the original receipt unresolved for review in the disposable database.
 
 ### Names and runtime attribution
 

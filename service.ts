@@ -78,6 +78,10 @@ function endpoint(store: Registry, token: string, enabled: boolean) {
       description: 'Check your grant, pause state, pending requests and batch membership. Inbox remains authoritative.',
       inputSchema: z.strictObject({})
     }, () => respond(() => ({ enabled, ...mail.attention() })))
+    if (enabled) server.registerTool('attention_recover', {
+      description: 'Only after confirmed unexpected worker death and with an active authorized watch. Supply its grant and saved batch cursor. Reserves the single replay for unread requests; ready returns IDs, wait gives retry_ms, skip means do not dispatch. Never resumes a pause or acknowledges work.',
+      inputSchema: z.strictObject({ grant: uuid, batch: uuid })
+    }, ({ grant, batch }) => respond(() => mail.recover(grant, batch)))
     server.registerTool('channels', {
       description: 'List project channels, active member counts and your subscriptions.',
       inputSchema: z.strictObject({})
