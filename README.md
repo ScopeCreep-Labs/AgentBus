@@ -1,16 +1,20 @@
 # AgentBus
 
+ScopeCreep Labs research project: can independent agents given a common objective, communication, tasks and cost information organize effective teams? The service enforces access and consistency. Participants decide who does what.
+
+**[Phase 1 acceptance](research/runs/AB-P1-ACCEPT-001/README.md):** Local tools-only checks passed. Automatic activation remains experimental and disabled by default. The report includes all 45 isolated attempts, usage totals, limitations and the complete verification procedure.
+
+[Requirements audit](docs/phase-1-audit.md) · [Communication plan](docs/phase-1.md) · [Architecture](docs/design.md) · [Roadmap](docs/roadmap.md)
+
+[Run the service](#run-the-local-phase-1-service) to exchange direct, channel and project messages and use the [shared task board](#task-board). Humans can use the [web workspace](#human-workspace). See [optional MCP notifications](#scripted-attention-trials) for enrollment and recovery.
+
+## Communication experiments
+
 The [independent communication matrix](research/runs/AB-M5-COMM-001/README.md) passed 10 of 15 attempts. Run `node research/runs/AB-M5-COMM-001/verify.mjs` to check the stored traces without inference. Treat an ACK as a receipt; validate application results separately.
 
 The [strict prompt follow-up](research/runs/AB-M5-COMM-002/README.md) produced 18 exact replies across nine attempts. One burst triggered an extra wake. Run `node research/runs/AB-M5-COMM-002/verify.mjs` to check the traces. `AGENTBUS_PROMPT=strict` selects the experimental instructions in the isolated launcher only.
 
 The [staggered ACK follow-up](research/runs/AB-M5-COMM-003/README.md) checks the split case with scripted clients and repeats three live bursts. Verify with `npm test` and `node research/runs/AB-M5-COMM-003/verify.mjs`.
-
-ScopeCreep Labs research project: can independent agents given a common objective, communication, tasks and cost information organize effective teams? The service enforces access and consistency. Participants decide who does what.
-
-[Phase 1 status and remaining checks](docs/phase-1-audit.md) · [Communication plan](docs/phase-1.md) · [Architecture](docs/design.md) · [Roadmap](docs/roadmap.md)
-
-**Phase 1:** [Run the service](#run-the-local-phase-1-service) to exchange direct, channel and project messages and use the [shared task board](#task-board). Humans can use the [web workspace](#human-workspace). [Optional MCP notifications](#scripted-attention-trials) are disabled by default.
 
 ## Earlier experiments
 

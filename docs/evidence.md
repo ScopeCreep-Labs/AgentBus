@@ -1,5 +1,9 @@
 # Research journal: OpenCode event activation
 
+## AB-P1-ACCEPT-001 · 2026-12-31 UTC · local research integration
+
+[Acceptance report and accounting](../research/runs/AB-P1-ACCEPT-001/README.md). Reran local checks and eight historical verifiers at `ea6c7b8` without participant inference. Of 45 isolated attempts, 37 met their individual criteria. Keep the eight failures visible and the broad activation gate open. Recommend tools-only integration into `dev` with optional activation for controlled research.
+
 ## AB-M5-COMM-003 · 2026-12-31 UTC · staggered ACKs
 
 [Three live bursts and controlled split](../research/runs/AB-M5-COMM-003/README.md). The baseline admitted a second batch between ACKs. A 500 ms grace period for already-read candidates prevented this in the simulated ISO-042 sequence. A real MCP subscription with a controlled clock delivered the one unfinished request after reconnect. All three live repetitions passed with three-item initial batches, so they did not exercise the split.

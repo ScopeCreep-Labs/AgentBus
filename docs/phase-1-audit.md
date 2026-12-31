@@ -1,10 +1,12 @@
 # Phase 1 requirements audit · AB-P1-AUDIT-001
 
+**[Current acceptance decision](../research/runs/AB-P1-ACCEPT-001/README.md):** Recommend local research integration. M1–M3 passed local checks. M4–M5 remain open for broad activation. The original baseline and subsequent experiment updates follow.
+
 **2026-12-31 UTC · `dev` at `0c7ec9be8878aea826f3de616fcee994385c1dcb`.** The local tools-only communication workflow passes its scripted checks. Keep automatic activation off by default. The next release decision depends on recovery with independent clients and on the ability to bound and account for live trials.
 
 The [reviewed plan](phase-1.md#rollout-and-risks) defines the gates. The [journal](evidence.md#ab-p1-audit-001--2026-12-31-utc--merged-baseline) lists checks repeated on the merged baseline. Earlier pilot scores stand.
 
-## Evidence by milestone
+## Evidence by milestone at the merged baseline
 
 |Gate|Evidence|Assessment|
 |---|---|---|
@@ -22,9 +24,9 @@ The [reviewed plan](phase-1.md#rollout-and-risks) defines the gates. The [journa
 3. **Diagnostics.** The service exposes grant state, pending and stalled counts. In [attention.ts](../attention.ts), `published_at` records admission before the transport write. Capture transport delivery, watch state, prompt admission, model execution, read, ACK and reply separately. The optional [observer](../experiments/opencode/README.md) samples client state. Evidence for operator alerts on missing checkpoints, denied bindings, oldest pending age and unsent work is incomplete.
 4. **Budget and provenance.** A grant limits event admissions. One admission can trigger several model calls. Use existing subscriptions only; keep unattended paid inference disabled. Record participant and coordinator usage separately, including retries and failures. Mark unmeasured costs unknown. Several older records point to workspace-only files; inventory checksums and access paths before claiming reproducibility from a fresh clone.
 
-## Remaining work in order
+## Historical updates and original work list
 
-**Current decision:** [COMM-003](../research/runs/AB-M5-COMM-003/README.md) passed three live bursts and controlled split tests. Live runs all formed a single initial batch. Keep that limitation in final acceptance. [COMM-002](../research/runs/AB-M5-COMM-002/README.md) remains 8/9 with 18 exact replies and one extra activation. [COMM-001](../research/runs/AB-M5-COMM-001/README.md) remains 10/15; its interrupted DUPLEX cause remains unknown. Consolidated release assessment is pending. Earlier updates below are chronological evidence in reverse order.
+**Communication update:** [COMM-003](../research/runs/AB-M5-COMM-003/README.md) passed three live bursts and controlled split tests. Live runs all formed a single initial batch. [COMM-002](../research/runs/AB-M5-COMM-002/README.md) remains 8/9 with 18 exact replies and one extra activation. [COMM-001](../research/runs/AB-M5-COMM-001/README.md) remains 10/15; its interrupted DUPLEX cause remains unknown. Earlier updates below are chronological evidence in reverse order.
 
 **Recovery replication update:** [REP-002](../research/runs/AB-M5-REP-002/README.md) adds two successes each for server restart and supervised receiver restart, plus three live suppression controls. Counting pilots, both positive scenarios have three successes. Unknown supervisor cursors were rejected. Corruption of the native watch store and automatic recovery after arbitrary side effects remain unproven. Plain receiver restart still requires explicit reconciliation. Next: independent IDLE, SILENT, BUSY, DUPLEX and BURST trials, then consolidated acceptance and release reporting.
 

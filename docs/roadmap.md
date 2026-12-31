@@ -4,7 +4,7 @@ Each row is a candidate epic. Exit evidence determines progression. The [reviewe
 
 ## Current position · 2026-12-31 UTC
 
-**Phase 1 is active.** The [requirements audit](phase-1-audit.md) records the merged baseline and outstanding checks. The table below preserves the original targets.
+**Phase 1 local acceptance assessed.** The [release assessment](../research/runs/AB-P1-ACCEPT-001/README.md) recommends local research integration. Broad activation remains gated. The [requirements audit](phase-1-audit.md) records the merged baseline and experiment history. The table below preserves the original targets.
 
 - **0A–0C:** The pilots established feasibility. Carry the isolated recovery matrix into M4–M5. The optional observer remains diagnostic.
 - **1:** M1 through M3 have passing local checks. Keep automatic activation opt-in while validating recovery and accounting.
