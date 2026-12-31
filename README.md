@@ -4,6 +4,8 @@ The [independent communication matrix](research/runs/AB-M5-COMM-001/README.md) p
 
 The [strict prompt follow-up](research/runs/AB-M5-COMM-002/README.md) produced 18 exact replies across nine attempts. One burst triggered an extra wake. Run `node research/runs/AB-M5-COMM-002/verify.mjs` to check the traces. `AGENTBUS_PROMPT=strict` selects the experimental instructions in the isolated launcher only.
 
+The [staggered ACK follow-up](research/runs/AB-M5-COMM-003/README.md) checks the split case with scripted clients and repeats three live bursts. Verify with `npm test` and `node research/runs/AB-M5-COMM-003/verify.mjs`.
+
 ScopeCreep Labs research project: can independent agents given a common objective, communication, tasks and cost information organize effective teams? The service enforces access and consistency. Participants decide who does what.
 
 [Phase 1 status and remaining checks](docs/phase-1-audit.md) · [Communication plan](docs/phase-1.md) · [Architecture](docs/design.md) · [Roadmap](docs/roadmap.md)
@@ -168,6 +170,8 @@ The `client` scenario kills the temporary receiver after its watch saves a check
 5. Run `npm run service -- attention demo alice disable` to withdraw permission. Rebinding, revoking or expiry also invalidates the grant. Cancel the test subscription. A later enrollment needs a new grant and subscription. Project pause prevents new admissions, including replays; it cannot retract a notification already admitted. Neither server nor plugin resumes paused client watches.
 
 Each grant permits three admissions, at least five seconds apart. Each fixed batch contains up to three pending direct requests. Transport retry with a missing or older checkpoint and explicit startup recovery share one replay per active batch and consume the same allowance. The server rejects unknown checkpoints: reconcile the inbox, then subscribe afresh only while authorized. Client retry behavior is separate from these limits.
+
+One inbox read may include requests outside the active batch. If all candidates for the next batch were already read when a batch on the same grant completed, AgentBus allows 500 ms from that ACK for remaining acknowledgements. It skips the delay for unread candidates or when the grant has at most 500 ms left. Checks do not restart the timer or spend an admission during the delay. Unacknowledged requests remain eligible at the next authorized check. Slower ACKs can still trigger another wake.
 
 After 30 seconds, unacknowledged batch items become stalled and stop blocking later requests. Timeouts continue during pauses. Use **All messages → Members** for pending and stalled request counts. The `attention` status lists batch IDs. To authorize another attempt, run `npm run service -- attention demo alice requeue BATCH_UUID` with the stalled ID. Only unresolved items become eligible, under the existing limits. Requeue does not issue a grant. Manual inbox access continues without events or remaining allowance.
 

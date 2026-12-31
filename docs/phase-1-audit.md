@@ -24,7 +24,7 @@ The [reviewed plan](phase-1.md#rollout-and-risks) defines the gates. The [journa
 
 ## Remaining work in order
 
-**Current decision:** [COMM-002](../research/runs/AB-M5-COMM-002/README.md) passed 8/9 with 18 exact replies. Keep M4–M5 open. ISO-042 split a burst across two admissions plus one replay. Evaluate ways to avoid redundant wakes without suppressing later pending requests, then repeat the burst control. [COMM-001](../research/runs/AB-M5-COMM-001/README.md) remains 10/15; its interrupted DUPLEX cause remains unknown. Earlier updates below are chronological evidence in reverse order.
+**Current decision:** [COMM-003](../research/runs/AB-M5-COMM-003/README.md) passed three live bursts and controlled split tests. Live runs all formed a single initial batch. Keep that limitation in final acceptance. [COMM-002](../research/runs/AB-M5-COMM-002/README.md) remains 8/9 with 18 exact replies and one extra activation. [COMM-001](../research/runs/AB-M5-COMM-001/README.md) remains 10/15; its interrupted DUPLEX cause remains unknown. Consolidated release assessment is pending. Earlier updates below are chronological evidence in reverse order.
 
 **Recovery replication update:** [REP-002](../research/runs/AB-M5-REP-002/README.md) adds two successes each for server restart and supervised receiver restart, plus three live suppression controls. Counting pilots, both positive scenarios have three successes. Unknown supervisor cursors were rejected. Corruption of the native watch store and automatic recovery after arbitrary side effects remain unproven. Plain receiver restart still requires explicit reconciliation. Next: independent IDLE, SILENT, BUSY, DUPLEX and BURST trials, then consolidated acceptance and release reporting.
 

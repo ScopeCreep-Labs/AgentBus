@@ -76,7 +76,7 @@ test('fixed batches drain oldest first; overlap, lost ACK, cooldown and exhausti
   assert.equal(f.status().grant, null)
 })
 
-test('ISO-042: a replayed single-item batch can finish between ACKs from one inbox read', t => {
+test('ISO-042: staggered ACKs from one inbox read cost no extra admission', t => {
   for (const firstAckEarly of [true, false]) {
     const f = fixture()
     t.after(() => f.store.close())
@@ -94,15 +94,46 @@ test('ISO-042: a replayed single-item batch can finish between ACKs from one inb
     assert.equal(mail.list('inbox', {}).messages.length, 3)
     f.tick(7000)
     mail.ack(firstAckEarly ? first : third)
+    f.tick(149)
     const next = mail.check(grant, 'restored', false, batch.cursor)
-    assert.equal(next.events.length, Number(firstAckEarly))
-    assert.deepEqual(f.status().batches.map(r => r.message_id), firstAckEarly ? [second, third] : [first])
+    assert.equal(next.events.length, 0)
+    assert.equal(next.cursor, batch.cursor)
+    f.tick(13)
     mail.ack(second)
+    f.tick(173)
     mail.ack(firstAckEarly ? third : first)
     f.tick(5000)
     assert.equal(mail.check(grant, 'restored', false, next.cursor).events.length, 0)
     assert.equal(f.status().pending, 0)
-    assert.equal(f.status().grant?.remaining, firstAckEarly ? 0 : 1)
+    assert.equal(f.status().grant?.remaining, 1)
+  }
+})
+
+test('a missing follow-up ACK delays admission at most 500 ms; unread work bypasses the delay', t => {
+  for (const unread of [false, true]) {
+    const f = fixture()
+    t.after(() => f.store.close())
+    const grant = f.enable()
+    const mail = f.store.mailbox(f.b)
+    const first = f.send()
+    const batch = mail.check(grant, 'one', true, grant)
+    const second = f.send()
+    mail.list('inbox', {})
+    f.tick(6000)
+    mail.ack(first)
+    const check = () => mail.check(grant, 'two', true, grant)
+    assert.equal(check().events.length, 0)
+    f.tick(499)
+    assert.equal(check().events.length, 0)
+    assert.equal(f.status().grant?.remaining, 2)
+    const expected = [second]
+    if (unread) expected.push(f.send())
+    else f.tick(1)
+    const next = check()
+    assert.equal(next.events.length, 1)
+    assert.notEqual(next.cursor, batch.cursor)
+    assert.deepEqual(f.status().batches.map(r => r.message_id), expected)
+    assert.equal(f.status().grant?.remaining, 1)
   }
 })
 
@@ -319,6 +350,43 @@ async function connect(url: URL, token: string) {
   })
   return { events, watch, client }
 }
+
+test('MCP split burst: reconnect between ACKs preserves the last admission for unfinished work', { timeout: 7000 }, async t => {
+  const f = fixture()
+  const server = await serve(f.store, 0, true)
+  const b = await connect(server.url, f.b)
+  t.after(async () => { await b.client.close(); await server.close(); f.store.close() })
+  const grant = f.enable()
+  const stream = await b.watch(grant)
+  const first = f.send()
+  const batch = (await stream[Symbol.asyncIterator]().next()).value.eventId
+  await stream.cancel()
+  const second = f.send()
+  const third = f.send()
+  f.tick(5246)
+  const replay = await b.watch(grant, grant)
+  assert.equal((await replay[Symbol.asyncIterator]().next()).value.eventId, batch)
+  await replay.cancel()
+  const call = async (name: string, args: Record<string, string>) => {
+    const result = await b.client.callTool({ name, arguments: args })
+    assert.ok(!result.isError)
+  }
+  await call('inbox', {})
+  f.tick(7000)
+  await call('ack', { id: first })
+  f.tick(149)
+  const resumed = await b.watch(grant, batch)
+  assert.equal(f.status().grant?.remaining, 1)
+  await call('ack', { id: second })
+  f.tick(351)
+  const next = await resumed[Symbol.asyncIterator]().next()
+  assert.notEqual(next.value.eventId, batch)
+  assert.deepEqual(f.status().batches.map(r => r.message_id), [third])
+  assert.equal(f.status().grant?.remaining, 0)
+  await call('ack', { id: third })
+  assert.equal(f.status().pending, 0)
+  await resumed.cancel()
+})
 
 test('ask wakes a subscribed receiver and the linked reply releases the open MCP call', { timeout: 7000 }, async t => {
   const f = fixture()

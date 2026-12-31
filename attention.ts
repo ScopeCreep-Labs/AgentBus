@@ -8,6 +8,7 @@ const interval = 5_000
 const timeout = 30_000
 const allowance = 3
 const batchSize = 3
+const ackGrace = 500
 
 export function installAttention(db: DatabaseSync) {
   db.exec(`
@@ -202,12 +203,23 @@ export function attention(db: DatabaseSync, now: () => number) {
         id = String(active.id)
         if (cursor === id || !replay(id, at)) return idle
       } else {
-        const pending = db.prepare(`SELECT m.id FROM messages m JOIN outbox o ON o.message_id=m.id
+        const pending = db.prepare(`SELECT m.id,r.read_at FROM messages m JOIN outbox o ON o.message_id=m.id
           JOIN members s ON s.id=m.sender AND s.project=m.project AND s.token_hash IS NOT NULL
           JOIN receipts r ON r.message_id=m.id AND r.recipient=m.recipient
           WHERE m.project=? AND m.recipient=? AND m.kind='request' AND o.published_at IS NULL
             AND r.acknowledged_at IS NULL ORDER BY m.seq LIMIT ?`).all(row.project, member, batchSize)
         if (!pending.length) return idle
+        // One inbox read can span fixed batches. Give in-flight ACKs a short
+        // window measured from completion, never from the latest stream check.
+        if (pending.every(item => item.read_at !== null) && Number(row.expires) > at + ackGrace) {
+          const latestRead = Math.max(...pending.map(item => Number(item.read_at)))
+          const recent = db.prepare(`SELECT 1 FROM batches b JOIN batch_items i ON i.batch=b.id
+            JOIN receipts r ON r.message_id=i.message_id AND r.recipient=b.member
+            WHERE b.grant_id=? AND b.state='complete' AND r.acknowledged_at>=?
+              AND r.acknowledged_at>? AND r.acknowledged_at<=? LIMIT 1`)
+            .get(grant, latestRead, at - ackGrace, at)
+          if (recent) return idle
+        }
         id = randomUUID()
         db.prepare(`INSERT INTO batches(id,grant_id,member,opened,deadline,state)
           VALUES(?,?,?,?,?,'active')`).run(id, grant, member, at, at + timeout)

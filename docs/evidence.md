@@ -1,5 +1,9 @@
 # Research journal: OpenCode event activation
 
+## AB-M5-COMM-003 · 2026-12-31 UTC · staggered ACKs
+
+[Three live bursts and controlled split](../research/runs/AB-M5-COMM-003/README.md). The baseline admitted a second batch between ACKs. A 500 ms grace period for already-read candidates prevented this in the simulated ISO-042 sequence. A real MCP subscription with a controlled clock delivered the one unfinished request after reconnect. All three live repetitions passed with three-item initial batches, so they did not exercise the split.
+
 ## AB-M5-COMM-002 · 2026-12-31 UTC · explicit message instructions
 
 [Nine trials and trace verifier](../research/runs/AB-M5-COMM-002/README.md). Literal JSON sender inputs and a receiver example yielded 18 exact replies and ACKs. Eight trials passed. ISO-042 admitted two batches because the first opened between commits and completed between ACKs. The extra wake caused no duplicate send. A simulated-clock test reproduced the split and compared ACK order. No production changes.
