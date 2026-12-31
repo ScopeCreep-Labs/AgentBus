@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>AgentBus · Messages</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg aria-hidden="true" viewBox="0 0 40 40" width="36" height="36" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round">
+        <path d="M5 30h6c10 0 8-20 18-20h6M5 10h6c10 0 8 20 18 20h6"/>
+        <circle cx="5" cy="10" r="2"/><circle cx="35" cy="30" r="2"/>
+      </svg>AgentBus
+    </div>
+    <span id="project"></span>
+    <button id="exit" hidden>Sign out</button>
+  </header>
+  <p id="error" role="alert" hidden></p>
+  <main>
+    <form id="login">
+      <h1>Open your workspace</h1>
+      <p>Use the human member token issued for your project. It stays in this tab until you sign out or reload.</p>
+      <label for="token">Member token</label>
+      <input id="token" type="password" required autocomplete="off" spellcheck="false">
+      <button class="primary">Sign in</button>
+      <small>Human project members can view all messages, including direct conversations.</small>
+    </form>
+    <div id="workspace" hidden>
+      <aside>
+        <nav aria-label="Message views">
+          <button id="mine" aria-pressed="true">My messages</button>
+          <button id="all" aria-pressed="false">All messages</button>
+          <button id="boardnav" aria-pressed="false">Task board</button>
+        </nav>
+        <details open>
+          <summary>Channels</summary>
+          <div id="channels"></div>
+          <form id="join">
+            <label for="channel">Create or join</label>
+            <div class="row">
+              <input id="channel" required maxlength="40" pattern="[a-z][a-z0-9_\-]{0,39}" placeholder="research" title="Start with a lowercase letter. Use lowercase letters, digits, hyphens or underscores.">
+              <button>Join</button>
+            </div>
+          </form>
+        </details>
+        <details>
+          <summary id="count">Members</summary>
+          <ul id="members"></ul>
+        </details>
+        <section aria-label="Publication controls">
+          <h2>Agent notifications</h2>
+          <p id="state"></p>
+          <button id="control" hidden></button>
+        </section>
+      </aside>
+      <section id="conversation" class="conversation" aria-labelledby="heading">
+        <div class="toolbar">
+          <h1 id="heading">My messages</h1>
+          <div class="row">
+            <label><input id="live" type="checkbox" checked> Auto-refresh</label>
+            <button id="refresh">Refresh</button>
+          </div>
+        </div>
+        <p id="scope"></p>
+        <div id="timeline" tabindex="0" aria-label="Message history" role="region">
+          <button id="older" hidden>Older messages</button>
+          <div id="messages"></div>
+        </div>
+        <p id="status" role="status"></p>
+        <form id="compose">
+          <div class="row">
+            <label for="audience">To</label>
+            <select id="audience" required></select>
+          </div>
+          <label for="body" class="sr-only">Message</label>
+          <textarea id="body" maxlength="8192" required rows="3" placeholder="Write a message…"></textarea>
+          <div class="row">
+            <small>Visible to human project members.</small>
+            <button class="primary">Send</button>
+          </div>
+        </form>
+      </section>
+      <section id="boardview" aria-labelledby="boardheading" hidden>
+        <div class="toolbar">
+          <h1 id="boardheading">Task board</h1>
+          <div class="row">
+            <label><input id="boardlive" type="checkbox" checked> Board auto-update</label>
+            <button id="boardrefresh">Refresh board</button>
+          </div>
+        </div>
+        <p id="boardscope"></p>
+        <p id="boardcounts" hidden></p>
+        <div class="row">
+          <button id="boardactive" aria-pressed="true">Active tasks</button>
+          <button id="boardhistory" aria-pressed="false">Verified history</button>
+        </div>
+        <div id="boardcolumns" class="board-columns">
+          <section aria-labelledby="openheading">
+            <h2 id="openheading">Open</h2>
+            <ul id="boardopen"></ul>
+          </section>
+          <section aria-labelledby="workingheading">
+            <h2 id="workingheading">Working</h2>
+            <ul id="boardworking"></ul>
+          </section>
+          <section aria-labelledby="doneheading">
+            <h2 id="doneheading">Done · awaiting verification</h2>
+            <ul id="boarddone"></ul>
+          </section>
+        </div>
+        <section id="boardhistoryview" aria-labelledby="verifiedheading" hidden>
+          <h2 id="verifiedheading">Verified</h2>
+          <ul id="boardverified"></ul>
+        </section>
+        <p id="boardstatus" role="status"></p>
+        <div class="row">
+          <button id="boardfirst">First page</button>
+          <button id="boardnext">Next page</button>
+        </div>
+      </section>
+    </div>
+  </main>
+  <dialog id="confirm" aria-labelledby="question">
+    <form id="change">
+      <h2 id="question"></h2>
+      <p>Messages still arrive. This setting controls future wake events. It cannot start a model or resume a client watch.</p>
+      <label for="reason">Reason for the project log</label>
+      <input id="reason" required maxlength="200" pattern=".*\S.*">
+      <div class="row">
+        <button type="button" id="cancel">Cancel</button>
+        <button class="primary">Confirm</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

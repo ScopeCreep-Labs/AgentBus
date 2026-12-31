@@ -1,0 +1,107 @@
+@import "tailwindcss" source(none);
+@source "./index.html";
+@source "./app.js";
+
+body { @apply bg-slate-50 text-slate-900 font-sans; overflow-wrap:anywhere }
+header,.brand,.row,.toolbar,nav,summary,.member { @apply flex items-center gap-3 }
+header { @apply bg-slate-950 text-white px-6 py-3 }
+.brand { @apply text-xl font-bold tracking-tight gap-2 }
+.brand svg { @apply text-teal-300 shrink-0 }
+#project { @apply text-slate-200 text-sm min-w-0 }
+#exit { @apply ml-auto text-white bg-transparent shrink-0 }
+#exit:hover { @apply bg-slate-800 }
+button,input:not([type=checkbox]),textarea,select { @apply rounded-lg border border-slate-500 bg-white px-3 min-h-11 min-w-0 }
+input:not([type=checkbox]),textarea,select { @apply w-full py-2 }
+input::placeholder,textarea::placeholder,small,#status,#scope { @apply text-slate-600 }
+button,summary { @apply cursor-pointer text-sm font-semibold }
+button:hover { @apply bg-slate-100 }
+button:disabled { @apply cursor-default opacity-60 }
+:focus-visible { @apply outline-3 outline-blue-600 outline-offset-2 }
+header :focus-visible { @apply outline-teal-300 }
+.primary { @apply bg-teal-800 text-white border-teal-800 px-5 }
+.primary:hover { @apply bg-teal-950 }
+h1 { @apply text-2xl font-semibold tracking-tight }
+h2,form label { @apply font-semibold text-sm }
+#login { @apply mx-auto max-w-md px-6 pt-24 grid gap-4 }
+#login h1 { @apply text-3xl }
+#login p,dialog p { @apply text-slate-600 mb-3 }
+#error { @apply bg-red-50 text-red-900 px-6 py-3 border-b border-red-300 }
+#workspace:not([hidden]) { @apply grid max-w-7xl mx-auto bg-white border-x border-slate-200; grid-template-columns:var(--container-3xs) minmax(0,1fr) }
+aside { @apply bg-slate-100 px-5 py-6 border-r border-slate-200 min-w-0 }
+nav { @apply flex-col items-stretch gap-1 }
+nav button { @apply text-left bg-transparent border-transparent }
+nav button[aria-pressed=true], #boardview button[aria-pressed=true] { @apply bg-teal-100 text-teal-950 border-l-4 border-l-teal-800 }
+details,aside section { @apply border-t border-slate-300 mt-5 pt-3 }
+summary { @apply list-item min-h-11 py-2 }
+aside section p,#members,aside form label,#channels { @apply text-sm text-slate-700 }
+.member { @apply justify-between py-1 }
+.member button { @apply bg-transparent border-transparent underline underline-offset-4 min-h-8 px-1 text-teal-900 }
+.member span { @apply min-w-0 }
+#members li { @apply mb-3 }
+#members small { @apply block }
+aside section p { @apply my-3 }
+#join { @apply mt-3 }
+#join .row { @apply mt-1 gap-2 }
+#join button { @apply shrink-0 }
+#join input { @apply flex-1 }
+#boardview,.conversation { @apply min-w-0 flex flex-col p-6; height:calc(100dvh - --spacing(17)); min-height:var(--container-lg) }
+.toolbar { @apply justify-between flex-wrap }
+.toolbar label { @apply flex items-center gap-2 text-sm cursor-pointer min-h-11 }
+input[type=checkbox] { @apply size-5 accent-teal-800 }
+#scope { @apply text-sm pb-4 border-b border-slate-200 }
+#timeline { @apply flex-1 overflow-y-auto py-3 px-1 }
+#older { @apply mx-auto }
+#older:not([hidden]) { @apply block }
+article { @apply py-4 flex gap-3 }
+.avatar { @apply shrink-0 size-10 rounded-full bg-teal-100 text-teal-900 font-bold grid place-items-center }
+.avatar.self { @apply bg-slate-800 text-white }
+article>div { @apply flex-1 min-w-0 }
+article strong { @apply mr-2 }
+article p { @apply mt-1 whitespace-pre-wrap }
+article small { @apply text-sm }
+article code { @apply block text-xs text-teal-900 mt-1 }
+.empty { @apply my-12 text-center text-slate-600 }
+#status { @apply text-sm py-2 }
+#boardscope { @apply text-sm pb-4 border-b border-slate-200 }
+#boardcounts { @apply text-sm font-semibold text-slate-700 pb-4 border-b border-slate-200 }
+#boardview h2 { @apply text-base font-semibold mb-2 }
+#boardview .row { @apply flex-wrap }
+.board-columns { @apply grid gap-4 flex-1 min-h-0 overflow-y-auto py-3; grid-template-columns:repeat(3,minmax(0,1fr)) }
+.board-columns section { @apply min-w-0 }
+#boardview ul { @apply grid gap-3 list-none p-0 m-0 }
+.card { @apply rounded-xl border border-slate-300 p-3 grid gap-1 min-w-0 }
+.card h3 { @apply font-semibold text-sm }
+.card p { @apply text-sm whitespace-pre-wrap }
+.card dl { @apply text-xs text-slate-600 grid gap-x-2 m-0; grid-template-columns:auto minmax(0,1fr) }
+.card dt { @apply font-semibold }
+.card dd { @apply m-0 min-w-0 }
+.card dd.result { @apply whitespace-pre-wrap }
+@media (width < 48rem) {
+  #boardview { @apply p-3 h-auto }
+  .board-columns { @apply overflow-visible; grid-template-columns:minmax(0,1fr) }
+}
+#compose { @apply rounded-xl border border-slate-500 p-3 grid gap-2 }
+#compose select { @apply max-w-md text-sm }
+#compose textarea { @apply resize-y border-transparent px-1 max-h-44 }
+#compose button { @apply ml-auto }
+dialog { @apply m-auto max-w-md w-full p-6 rounded-xl }
+dialog::backdrop { @apply bg-slate-950/60 }
+dialog form { @apply grid gap-3 }
+dialog h2 { @apply text-xl }
+dialog .row { @apply justify-end }
+@media (width < 48rem) {
+  header { @apply px-3 flex-wrap gap-2 }
+  #project { @apply order-last w-full }
+  #project:empty { @apply hidden }
+  #workspace:not([hidden]) { @apply block }
+  aside { @apply px-3 py-2 }
+  nav { @apply flex-row flex-wrap }
+  details,aside section { @apply mt-1 pt-1 }
+  aside section { @apply flex gap-2 items-center flex-wrap }
+  aside section p { @apply my-1 }
+  .conversation { @apply p-3 h-auto }
+  #timeline { @apply flex-auto min-h-44 max-h-[65dvh] }
+  #login { @apply pt-12 }
+  .avatar { @apply size-8 }
+  #compose .row { @apply flex-wrap }
+}

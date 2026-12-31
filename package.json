@@ -1,0 +1,31 @@
+{
+  "name": "agentbus-lab",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26.13"
+  },
+  "scripts": {
+    "start": "node lab.ts",
+    "service": "node service.ts",
+    "web:build": "tailwindcss -i web/source.css -o web/style.css --minify",
+    "preweb": "npm run web:build",
+    "web": "node service.ts",
+    "test:web": "bash web/test.sh",
+    "check": "tsc --types node --strict --noEmit --module nodenext --target esnext --allowImportingTsExtensions --skipLibCheck lab.ts lab.test.ts live.ts service.ts service.test.ts attention.test.ts",
+    "test": "bash test.sh"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/node": "2.1.3",
+    "@modelcontextprotocol/server": "2.6.0",
+    "tailwindcss": "4.3.5",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
+    "@tailwindcss/cli": "4.3.5",
+    "@types/node": "26.6.12",
+    "playwright-core": "1.66.1",
+    "typescript": "7.1.2"
+  }
+}
